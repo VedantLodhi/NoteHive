@@ -9,9 +9,10 @@ const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const { connectDB } = require("./config/db");
+const env = require("./config/env");
+const errorMiddleware = require("./middlewares/errorMiddleware");
 
-dotenv.config();
-
+// dotenv is already configured inside env.js, but keeping dotenv.config() here doesn't hurt.
 const app = express();
 
 // ✅ TEMP CORS FIX (allow all origins)
@@ -48,12 +49,14 @@ const userRoutes = require("./routes/userRoutes");
 const notesRoutes = require("./routes/notesRoutes");
 const triviaRoutes = require("./routes/triviaRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
+const documentRoutes = require("./routes/documentRoutes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api", userRoutes);
 app.use("/api", notesRoutes);
 app.use("/api", triviaRoutes);
 app.use("/api", uploadRoutes);
+app.use("/api", documentRoutes);
 
 // Root route
 app.get("/", (req, res) => {
@@ -63,13 +66,7 @@ app.get("/", (req, res) => {
 });
 
 // Error handling
-app.use((err, req, res, next) => {
-  console.error("Error:", err.stack);
-
-  res.status(500).json({
-    message: "Something went wrong!",
-  });
-});
+app.use(errorMiddleware);
 
 // Start server
 const startServer = async () => {
