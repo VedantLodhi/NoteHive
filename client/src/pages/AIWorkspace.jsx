@@ -188,6 +188,12 @@ const AIWorkspace = () => {
 
   // Deletion Modal state
   const [deleteModalDocId, setDeleteModalDocId] = useState(null);
+
+  // PDF Viewer & Citation Jump state
+  const [pdfViewOpen, setPdfViewOpen] = useState(false);
+  const [activePdfPage, setActivePdfPage] = useState(1);
+  const [activeChunkText, setActiveChunkText] = useState("");
+  const [activeChunkIndex, setActiveChunkIndex] = useState(null);
   
   const [loading, setLoading] = useState(true);
   const [loadingSessions, setLoadingSessions] = useState(false);
@@ -247,8 +253,18 @@ const AIWorkspace = () => {
       const data = await getChatSessions(docId);
       if (data && data.success) {
         setChatSessions(data.sessions);
-        if (selectFirst && data.sessions.length > 0) {
-          handleSelectSession(data.sessions[0]);
+        if (data.sessions.length > 0) {
+          if (selectFirst) {
+            handleSelectSession(data.sessions[0]);
+          }
+        } else if (selectFirst) {
+          // Auto-create a default chat session so the user goes straight to active chat!
+          const autoTitle = "Initial Conversation";
+          const newSessionRes = await createChatSession(docId, autoTitle);
+          if (newSessionRes && newSessionRes.success) {
+            setChatSessions([newSessionRes.session]);
+            handleSelectSession(newSessionRes.session);
+          }
         }
       }
     } catch (err) {
@@ -331,6 +347,10 @@ const AIWorkspace = () => {
     setStreamingScores([]);
     setIsStreaming(false);
     setHighlightedSource(null);
+    setPdfViewOpen(false);
+    setActivePdfPage(1);
+    setActiveChunkText("");
+    setActiveChunkIndex(null);
     fetchSessions(doc._id, true);
   };
 
@@ -407,6 +427,10 @@ const AIWorkspace = () => {
     setStreamingScores([]);
     setIsStreaming(false);
     setHighlightedSource(null);
+    setPdfViewOpen(false);
+    setActivePdfPage(1);
+    setActiveChunkText("");
+    setActiveChunkIndex(null);
     fetchMessages(session._id);
   };
 
@@ -427,8 +451,6 @@ const AIWorkspace = () => {
     setMessages((prev) => [...prev, { role: "user", content: userQuestion }]);
 
     try {
-      const { streamSessionQuestion } = require("../services/aiWorkspaceService");
-      
       await streamSessionQuestion(
         activeSession._id,
         userQuestion,
@@ -476,6 +498,13 @@ const AIWorkspace = () => {
     const element = document.getElementById(`source-chunk-${index}`);
     if (element) {
       element.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const source = currentSources[index];
+    if (source) {
+      setActivePdfPage(source.pageNumber || 1);
+      setActiveChunkText(source.chunkText || "");
+      setActiveChunkIndex(source.chunkIndex !== undefined ? source.chunkIndex : index);
+      setPdfViewOpen(true);
     }
   };
 
@@ -621,7 +650,7 @@ const AIWorkspace = () => {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start animate-fade-in">
               
               {/* Chat Session Left Sidebar */}
-              <div className="md:col-span-4 nh-card p-4 flex flex-col gap-4 min-h-[520px]">
+              <div className={`${pdfViewOpen ? "md:col-span-3" : "md:col-span-4"} nh-card p-4 flex flex-col gap-4 min-h-[520px] transition-all duration-300`}>
                 <div className="border-b border-nh-border pb-3">
                   <h3 className="font-display text-xl text-nh-text flex items-center gap-2">
                     <FaComments className="text-nh-accent" />
@@ -694,7 +723,7 @@ const AIWorkspace = () => {
               </div>
 
               {/* Chat Interaction Window */}
-              <div className="md:col-span-8 flex flex-col gap-6">
+              <div className={`${pdfViewOpen ? "md:col-span-4" : "md:col-span-8"} flex flex-col gap-6 transition-all duration-300`}>
                 
                 {activeSession ? (
                   <div className="flex flex-col gap-6">
@@ -844,7 +873,8 @@ const AIWorkspace = () => {
                               <div
                                 key={index}
                                 id={`source-chunk-${index}`}
-                                className={`p-3.5 rounded-nh border transition-all duration-300 relative bg-nh-surface/50 ${
+                                onClick={() => handleSourceHighlight(index)}
+                                className={`p-3.5 rounded-nh border transition-all duration-300 relative bg-nh-surface/50 cursor-pointer ${
                                   isHighlighted
                                     ? "border-nh-accent bg-nh-accent-soft/10 ring-2 ring-nh-accent/35 shadow-md scale-[1.01]"
                                     : "hover:border-nh-accent/30 border-nh-border/50 hover:shadow-nh-soft"
@@ -899,6 +929,88 @@ const AIWorkspace = () => {
                   </div>
                 )}
               </div>
+
+              {/* PDF Source Viewer Panel */}
+              {pdfViewOpen && (
+                <div className="md:col-span-5 nh-card p-4 flex flex-col gap-4 min-h-[520px] border border-nh-accent/30 bg-nh-surface/80 backdrop-blur-md shadow-nh-soft animate-fade-in h-[calc(100vh-280px)] md:h-[680px]">
+                  {/* Header Controls */}
+                  <div className="flex items-center justify-between border-b border-nh-border pb-3 shrink-0 select-none">
+                    <div className="flex items-center gap-2">
+                      <div className="bg-nh-accent-soft p-1.5 rounded-nh-sm text-nh-accent">
+                        <FaBookOpen className="text-sm animate-pulse" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-display text-sm font-bold text-nh-text truncate max-w-[180px]" title={selectedDoc.originalFileName}>
+                          {selectedDoc.originalFileName}
+                        </h4>
+                        <p className="text-[10px] text-nh-muted font-bold uppercase tracking-wider mt-0.5">
+                          Page {activePdfPage}
+                        </p>
+                      </div>
+                    </div>
+                    
+                    {/* Navigation Controls */}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setActivePdfPage(prev => Math.max(1, prev - 1))}
+                        disabled={activePdfPage <= 1}
+                        className="px-2 py-1 text-[10px] font-bold rounded border border-nh-border bg-nh-surface-2 hover:bg-nh-surface transition-colors disabled:opacity-40 disabled:cursor-not-allowed select-none text-nh-primary-deep"
+                      >
+                        Prev
+                      </button>
+                      <span className="text-[10px] font-bold px-1.5 text-nh-text select-none min-w-[20px] text-center">
+                        {activePdfPage}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActivePdfPage(prev => prev + 1)}
+                        className="px-2 py-1 text-[10px] font-bold rounded border border-nh-border bg-nh-surface-2 hover:bg-nh-surface transition-colors select-none text-nh-primary-deep"
+                      >
+                        Next
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPdfViewOpen(false)}
+                        className="ml-2 px-2 py-1 text-nh-muted hover:text-nh-danger hover:border-nh-danger/30 transition-colors cursor-pointer text-[10px] font-bold rounded border border-nh-border bg-nh-surface-2"
+                        title="Close Document Panel"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Embedded PDF iframe */}
+                  <div className="flex-1 w-full bg-nh-surface-2 rounded-nh border border-nh-border overflow-hidden relative shadow-inner">
+                    <iframe
+                      key={`${selectedDoc.fileUrl}-${activePdfPage}`}
+                      src={`${selectedDoc.fileUrl}#page=${activePdfPage}&view=FitH`}
+                      className="w-full h-full border-none bg-white"
+                      title="PDF Document Viewer"
+                    />
+                  </div>
+
+                  {/* Glowing Highlighted Chunk Text Excerpt Overlay */}
+                  {activeChunkText && (
+                    <div className="border-t border-nh-accent/30 pt-3 flex flex-col gap-2 shrink-0 animate-pulse-slow">
+                      <div className="flex items-center justify-between text-[10px] select-none">
+                        <span className="flex items-center gap-1 font-bold text-nh-accent uppercase tracking-wider">
+                          <FaQuoteLeft className="text-[9px]" />
+                          <span>Active Citation Context (Chunk {activeChunkIndex + 1})</span>
+                        </span>
+                        <span className="text-[9px] bg-nh-accent-soft/45 px-2 py-0.5 rounded-full border border-nh-accent/30 text-nh-accent font-bold">
+                          Page {activePdfPage}
+                        </span>
+                      </div>
+                      <div className="p-3.5 rounded-nh border border-nh-accent bg-nh-accent-soft/10 shadow-[0_0_15px_rgba(154,123,98,0.2)]">
+                        <p className="text-[11px] leading-relaxed text-nh-text font-normal select-text whitespace-pre-line">
+                          {activeChunkText}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
             </div>
           ) : (

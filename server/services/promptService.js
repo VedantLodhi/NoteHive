@@ -92,8 +92,50 @@ Grounded Answer:`;
     prompt,
   };
 };
+/**
+ * Builds the summary prompt for the document context.
+ * 
+ * @param {String} question - The user's query
+ * @param {String} fullContext - The compiled full document text chunks
+ * @returns {Object} { systemInstruction, prompt }
+ */
+const buildSummaryPrompt = (question, fullContext) => {
+  const systemInstruction = `You are NoteHive's premium AI Assistant. Your task is to analyze the provided document context and generate a grounded, comprehensive summary.
+
+CRITICAL INSTRUCTIONS:
+1. Grounding: Rely ONLY on the provided Document Context. Do not invent, extrapolate, or include outside facts. Anything not in the context must not be included.
+2. Structure: Produce a beautiful, highly structured Markdown output containing:
+   - A concise overview of the entire document
+   - Key topics / major sections
+   - Important concepts defined
+   - Major takeaways
+3. Avoid Preambles: Start directly with the summary, using high-quality SaaS typography styles (headers, lists, bold elements).`;
+
+  const prompt = `You are analyzing a document.
+
+Create:
+- a concise overview
+- key topics
+- important concepts
+- major takeaways
+
+ONLY use the provided context. Do not invent information.
+
+Document Context:
+${fullContext}
+
+User Query: ${question}
+
+Structured Markdown Summary:`;
+
+  return {
+    systemInstruction,
+    prompt,
+  };
+};
 
 module.exports = {
   buildContextPrompt,
   buildConversationalContextPrompt,
+  buildSummaryPrompt,
 };

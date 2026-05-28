@@ -47,42 +47,91 @@ const streamRAGResponse = async (res, sessionId, question) => {
   const history = await memoryService.getRecentHistory(sessionId, 6);
   const memoryContext = memoryService.buildMemoryContext(history);
 
-  // Search query enrichment for follow-up pronoun resolution
-  let searchQuery = question;
-  if (history && history.length > 0) {
-    const lastUserMsg = [...history].reverse().find(msg => msg.role === "user");
-    if (lastUserMsg) {
-      searchQuery = `${lastUserMsg.content} ${question}`;
-    }
-  }
+  const lowerQuestion = question.toLowerCase();
+  const isSummaryQuery =
+    lowerQuestion.includes("summary") ||
+    lowerQuestion.includes("summarize") ||
+    lowerQuestion.includes("overview") ||
+    lowerQuestion.includes("main topics") ||
+    lowerQuestion.includes("key points") ||
+    lowerQuestion.includes("explain this pdf") ||
+    lowerQuestion.includes("what is this document about");
 
-  // 3. Extract semantic chunks
-  const matchedChunks = await searchService.searchDocument(documentId, searchQuery);
+  console.log("Summary mode activated:", isSummaryQuery);
 
+  let matchedChunks = [];
+  let promptData;
   const defaultFallbackAnswer = "The answer could not be found in the uploaded document.";
 
-  // If no chunks matched vector threshold
-  if (!matchedChunks || matchedChunks.length === 0) {
-    // Save dialogue turns to DB
-    await conversationService.saveMessage(sessionId, "user", question);
-    await conversationService.saveMessage(sessionId, "assistant", defaultFallbackAnswer);
+  if (isSummaryQuery) {
+    const Chunk = require("../models/chunkModel");
+    const allChunks = await Chunk.find({
+      documentId,
+      embeddingStatus: "completed",
+    })
+    .sort({ chunkIndex: 1 })
+    .limit(20)
+    .lean();
 
-    // Stream fallback values immediately and end
-    res.write(`data: ${JSON.stringify({ type: "metadata", sources: [], similarityScores: [] })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: "token", text: defaultFallbackAnswer })}\n\n`);
-    res.write("data: [DONE]\n\n");
-    res.end();
-    return;
+    console.log("Summary chunk count:", allChunks.length);
+
+    if (!allChunks || allChunks.length === 0) {
+      await conversationService.saveMessage(sessionId, "user", question);
+      await conversationService.saveMessage(sessionId, "assistant", defaultFallbackAnswer);
+
+      res.write(`data: ${JSON.stringify({ type: "metadata", sources: [], similarityScores: [] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: "token", text: defaultFallbackAnswer })}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+
+    const fullContext = allChunks.map(c => c.chunkText).join("\n\n");
+    promptData = promptService.buildSummaryPrompt(question, fullContext);
+    matchedChunks = allChunks.map(chunk => ({
+      chunkText: chunk.chunkText,
+      chunkIndex: chunk.chunkIndex,
+      score: 1.0,
+      startWord: chunk.metadata?.startWord,
+      endWord: chunk.metadata?.endWord,
+      pageNumber: chunk.metadata?.pageNumber,
+    }));
+  } else {
+    // Search query enrichment for follow-up pronoun resolution
+    let searchQuery = question;
+    if (history && history.length > 0) {
+      const lastUserMsg = [...history].reverse().find(msg => msg.role === "user");
+      if (lastUserMsg) {
+        searchQuery = `${lastUserMsg.content} ${question}`;
+      }
+    }
+
+    // 3. Extract semantic chunks
+    matchedChunks = await searchService.searchDocument(documentId, searchQuery);
+
+    if (!matchedChunks || matchedChunks.length === 0) {
+      await conversationService.saveMessage(sessionId, "user", question);
+      await conversationService.saveMessage(sessionId, "assistant", defaultFallbackAnswer);
+
+      res.write(`data: ${JSON.stringify({ type: "metadata", sources: [], similarityScores: [] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: "token", text: defaultFallbackAnswer })}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+
+    promptData = promptService.buildConversationalContextPrompt(question, matchedChunks, memoryContext);
   }
 
   // 4. Build system instructions and conversational prompt
-  const { systemInstruction, prompt } = promptService.buildConversationalContextPrompt(question, matchedChunks, memoryContext);
+  const { systemInstruction, prompt } = promptData;
 
   const sources = matchedChunks.map(chunk => ({
     chunkText: chunk.chunkText,
     chunkIndex: chunk.chunkIndex,
     startWord: chunk.startWord,
     endWord: chunk.endWord,
+    pageNumber: chunk.pageNumber,
   }));
   const similarityScores = matchedChunks.map(chunk => chunk.score);
 
@@ -91,14 +140,24 @@ const streamRAGResponse = async (res, sessionId, question) => {
 
   try {
     // 6. Initialize Gemini model and start generator stream
+    const generationConfig = isSummaryQuery
+      ? {
+          temperature: 0.2,
+          topP: 0.9,
+          maxOutputTokens: 2000,
+        }
+      : {
+          temperature: 0.2,
+          topP: 0.9,
+          maxOutputTokens: 800,
+        };
+
+    console.log("Using generation config:", generationConfig);
+
     const model = getGenAI().getGenerativeModel({
       model: "gemini-3.5-flash",
       systemInstruction: systemInstruction,
-      generationConfig: {
-        temperature: 0.2, // low temperature for precise factual grounding
-        topP: 0.9,
-        maxOutputTokens: 1024,
-      },
+      generationConfig: generationConfig,
     });
 
     const result = await model.generateContentStream(prompt);

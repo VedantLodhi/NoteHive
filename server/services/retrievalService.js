@@ -20,25 +20,36 @@ const calculateSimilarity = (vecA, vecB) => {
  * @param {Number} limit - Maximum number of results to return
  * @returns {Array<Object>} Sorted array of top matching chunks with metadata
  */
-const rankChunks = (queryEmbedding, embeddedChunks, threshold = 0.65, limit = 5) => {
+
+const rankChunks = (queryEmbedding, embeddedChunks, threshold = 0.40, limit = 5) => {
   if (!queryEmbedding || queryEmbedding.length === 0) return [];
 
+  console.log(
+    "Similarity scores:",
+    embeddedChunks.map(chunk => ({
+      score: calculateSimilarity(queryEmbedding, chunk.embedding),
+      preview: chunk.chunkText?.slice(0, 60)
+    }))
+  );
+
   const rankedChunks = embeddedChunks
-    .filter(chunk => chunk.embedding && chunk.embedding.length > 0) // Skip empty embeddings
+    .filter(chunk => chunk.embedding && chunk.embedding.length > 0)
     .map(chunk => {
       const score = calculateSimilarity(queryEmbedding, chunk.embedding);
+
       return {
         chunkText: chunk.chunkText,
-        score: score,
+        score,
         chunkIndex: chunk.chunkIndex,
         startWord: chunk.metadata?.startWord,
         endWord: chunk.metadata?.endWord,
+        pageNumber: chunk.metadata?.pageNumber,
       };
     })
-    .filter(result => result.score >= threshold) // Apply minimum threshold
-    .sort((a, b) => b.score - a.score); // Sort descending (highest first)
+    .filter(result => result.score >= threshold)
+    .sort((a, b) => b.score - a.score);
 
-  return rankedChunks.slice(0, limit); // Return top results
+  return rankedChunks.slice(0, limit);
 };
 
 module.exports = {

@@ -20,9 +20,27 @@ const generateChunks = (
     return [];
   }
 
-  // Split text by whitespace to get words (preserves punctuation attached to words)
-  const words = extractedText.trim().split(/\s+/);
-  if (words.length === 0 || words[0] === "") {
+  // Parse text by spliting page boundary markers
+  const parts = extractedText.split(/\[\[PAGE_(\d+)\]\]/);
+  const annotatedWords = [];
+
+  if (parts.length <= 1) {
+    // Fallback if no page markers were injected (e.g. Word document or custom upload)
+    const words = extractedText.trim().split(/\s+/);
+    if (words.length > 0 && words[0] !== "") {
+      words.forEach(w => annotatedWords.push({ word: w, page: 1 }));
+    }
+  } else {
+    // Process text page-by-page
+    for (let idx = 1; idx < parts.length; idx += 2) {
+      const pageNum = parseInt(parts[idx], 10);
+      const pageText = parts[idx + 1] || "";
+      const pageWords = pageText.trim().split(/\s+/).filter(w => w !== "");
+      pageWords.forEach(w => annotatedWords.push({ word: w, page: pageNum }));
+    }
+  }
+
+  if (annotatedWords.length === 0) {
     return [];
   }
 
@@ -30,12 +48,15 @@ const generateChunks = (
   const step = chunkSize - overlap;
   let chunkIndex = 0;
 
-  for (let i = 0; i < words.length; i += step) {
-    const chunkWords = words.slice(i, i + chunkSize);
+  for (let i = 0; i < annotatedWords.length; i += step) {
+    const chunkWordsObj = annotatedWords.slice(i, i + chunkSize);
+    const chunkWords = chunkWordsObj.map(wo => wo.word);
     
-    // Calculate start and end word indices (1-indexed)
+    // Assign precised starting page number of the chunk
+    const pageNumber = chunkWordsObj[0]?.page || 1;
+    
     const startWord = i + 1;
-    const endWord = Math.min(i + chunkSize, words.length);
+    const endWord = Math.min(i + chunkSize, annotatedWords.length);
 
     chunks.push({
       documentId,
@@ -44,7 +65,7 @@ const generateChunks = (
       chunkIndex: chunkIndex++,
       wordCount: chunkWords.length,
       metadata: {
-        pageNumber: null, // As requested, keep nullable
+        pageNumber,
         sourceDocument,
         startWord,
         endWord,
@@ -52,7 +73,7 @@ const generateChunks = (
     });
 
     // If we've reached the end of the text, stop creating chunks
-    if (endWord >= words.length) {
+    if (endWord >= annotatedWords.length) {
       break;
     }
   }
