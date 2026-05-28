@@ -154,7 +154,7 @@ parts = parts.flatMap(part =>
         <button
           key={idx}
           type="button"
-          onClick={() => onSourceClick(sourceNum - 1)}
+          onClick={() => onSourceClick && onSourceClick(sourceNum - 1)}
           className="inline-flex items-center justify-center px-1.5 py-0.5 mx-0.5 text-[9px] font-bold text-nh-primary bg-nh-accent-soft border border-nh-accent/30 rounded hover:bg-nh-accent/25 transition-colors focus:outline-none cursor-pointer align-middle select-none shadow-sm"
           title={`Scroll to Source Citation ${sourceNum}`}
         >
@@ -883,7 +883,7 @@ const AIWorkspace = () => {
                                 <div className="flex items-center justify-between gap-3 mb-1.5 text-[9px]">
                                   <div className="flex items-center gap-1 font-semibold text-nh-muted uppercase tracking-wider">
                                     <FaBookmark className={`${isHighlighted ? "text-nh-accent" : "text-nh-accent/60"} opacity-75`} />
-                                    <span>Source {index + 1} (Chunk {chunkIndex + 1})</span>
+                                    <span>Source {index + 1} (Chunk {(chunkIndex ?? 0) + 1} )</span>
                                   </div>
                                   <div className="px-2 py-0.5 font-bold uppercase tracking-wider rounded-full border bg-nh-accent-soft/30 border-nh-accent/30 text-nh-accent">
                                     {percentageScore}% Similarity
@@ -940,7 +940,7 @@ const AIWorkspace = () => {
                         <FaBookOpen className="text-sm animate-pulse" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-display text-sm font-bold text-nh-text truncate max-w-[180px]" title={selectedDoc.originalFileName}>
+                        <h4 className="font-display text-sm font-bold text-nh-text truncate max-w-[180px]" title={selectedDoc.originalFileName || "Document"}>
                           {selectedDoc.originalFileName}
                         </h4>
                         <p className="text-[10px] text-nh-muted font-bold uppercase tracking-wider mt-0.5">
@@ -984,7 +984,7 @@ const AIWorkspace = () => {
                   <div className="flex-1 w-full bg-nh-surface-2 rounded-nh border border-nh-border overflow-hidden relative shadow-inner">
                     <iframe
                       key={`${selectedDoc.fileUrl}-${activePdfPage}`}
-                      src={`${selectedDoc.fileUrl}#page=${activePdfPage}&view=FitH`}
+                      src={`${selectedDoc.fileUrl || ""}#page=${activePdfPage}&view=FitH`}
                       className="w-full h-full border-none bg-white"
                       title="PDF Document Viewer"
                     />
@@ -996,7 +996,7 @@ const AIWorkspace = () => {
                       <div className="flex items-center justify-between text-[10px] select-none">
                         <span className="flex items-center gap-1 font-bold text-nh-accent uppercase tracking-wider">
                           <FaQuoteLeft className="text-[9px]" />
-                          <span>Active Citation Context (Chunk {activeChunkIndex + 1})</span>
+                          <span>Active Citation Context (Chunk {(activeChunkIndex ?? 0) + 1 })</span>
                         </span>
                         <span className="text-[9px] bg-nh-accent-soft/45 px-2 py-0.5 rounded-full border border-nh-accent/30 text-nh-accent font-bold">
                           Page {activePdfPage}
