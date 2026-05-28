@@ -15,6 +15,7 @@ import PrivateRoute from "./components/PrivateRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import NoteManager from "./pages/NoteManager";
 import CPTrivia from "./pages/CPTrivia";
+import AIWorkspace from "./pages/AIWorkspace";
 
 const App = () => {
   const [username, setUsername] = useState(localStorage.getItem("username") || null);
@@ -60,6 +61,7 @@ const AppRoutes = ({ username, setUsername, isAdmin, notes }) => {
           
           {/* NEW: Allow any user to create notes */}
           <Route path="create-note" element={<NoteManager />} />
+          <Route path="ai-workspace" element={<AIWorkspace />} />
         </Route>
 
         {/* Protected Routes (Requires Login) */}

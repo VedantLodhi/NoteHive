@@ -6,6 +6,7 @@ const chunkStorageService = require("../services/chunkStorageService");
 const embeddingService = require("../services/embeddingService");
 const embeddingStorageService = require("../services/embeddingStorageService");
 const searchService = require("../services/searchService");
+const ragService = require("../services/ragService");
 const Document = require("../models/documentModel");
 
 /**
@@ -325,6 +326,111 @@ const searchDocumentChunks = asyncHandler(async (req, res) => {
   }
 });
 
+/**
+ * @desc    Ask a question about a document and get a grounded AI response
+ * @route   POST /api/documents/:id/ask
+ * @access  Private
+ */
+const askDocumentQuestion = asyncHandler(async (req, res) => {
+  const userId =
+    req.user?._id ||
+    req.user?.id ||
+    req.body.userId ||
+    req.query.userId;
+  if (!userId) {
+    res.status(401);
+    throw new Error("User not authenticated");
+  }
+
+  const documentId = req.params.id;
+  const { question } = req.body;
+
+  if (!question || typeof question !== "string" || question.trim() === "") {
+    res.status(400);
+    throw new Error("Please provide a valid question query");
+  }
+
+  // 1. Fetch document and validate ownership
+  await documentService.getDocumentById(documentId, userId);
+
+  try {
+    // 2. Perform RAG flow via ragService
+    const result = await ragService.answerDocumentQuestion(documentId, question);
+
+    res.json({
+      success: true,
+      answer: result.answer,
+      sources: result.sources,
+      similarityScores: result.similarityScores,
+    });
+  } catch (error) {
+    res.status(500);
+    throw new Error("Failed to generate grounded AI answer: " + error.message);
+  }
+});
+
+/**
+ * @desc    Delete document, associated chunks, sessions, and files
+ * @route   DELETE /api/documents/:id
+ * @access  Private
+ */
+const deleteDocument = asyncHandler(async (req, res) => {
+  const userId =
+    req.user?._id ||
+    req.user?.id ||
+    req.body.userId ||
+    req.query.userId;
+  if (!userId) {
+    res.status(401);
+    throw new Error("User not authenticated");
+  }
+
+  const documentId = req.params.id;
+
+  // 1. Fetch document and validate ownership
+  const document = await documentService.getDocumentById(documentId, userId);
+
+  try {
+    // 2. Remove uploaded file from local filesystem safely
+    const path = require("path");
+    const fs = require("fs");
+    
+    // Find binary filename from fileUrl
+    const filename = document.fileUrl.split("/uploads/")[1];
+    if (filename) {
+      const filepath = path.join(__dirname, "..", "uploads", filename);
+      if (fs.existsSync(filepath)) {
+        fs.unlinkSync(filepath);
+      }
+    }
+
+    // 3. Delete associated chunks
+    const Chunk = require("../models/chunkModel");
+    await Chunk.deleteMany({ documentId });
+
+    // 4. Delete associated chat sessions and chat messages
+    const ChatSession = require("../models/chatSessionModel");
+    const ChatMessage = require("../models/chatMessageModel");
+    
+    const sessions = await ChatSession.find({ documentId });
+    const sessionIds = sessions.map(s => s._id);
+    
+    await ChatMessage.deleteMany({ sessionId: { $in: sessionIds } });
+    await ChatSession.deleteMany({ documentId });
+
+    // 5. Delete document itself
+    await document.deleteOne();
+
+    res.json({
+      success: true,
+      message: "Document and all associated data deleted successfully.",
+    });
+  } catch (error) {
+    res.status(500);
+    throw new Error("Failed to delete document: " + error.message);
+  }
+});
+
 module.exports = {
   uploadDocument,
   getDocuments,
@@ -333,4 +439,6 @@ module.exports = {
   getDocumentChunks,
   generateDocumentEmbeddings,
   searchDocumentChunks,
+  askDocumentQuestion,
+  deleteDocument,
 };

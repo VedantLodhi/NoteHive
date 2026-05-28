@@ -14,6 +14,7 @@ import {
   FaQuoteLeft,
   FaUser,
   FaPenFancy,
+  FaBrain,
 } from "react-icons/fa";
 
 const navLinkClass = ({ isActive }) =>
@@ -119,6 +120,10 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
           <RouterNavLink to="cp-trivia" className={({ isActive }) => navLinkClass({ isActive })}>
             <FaPuzzlePiece className="opacity-70 group-hover:opacity-100" aria-hidden />
             Trivia &amp; Quiz
+          </RouterNavLink>
+          <RouterNavLink to="ai-workspace" className={({ isActive }) => navLinkClass({ isActive })}>
+            <FaBrain className="opacity-70 group-hover:opacity-100" aria-hidden />
+            AI Workspace
           </RouterNavLink>
           {username && (
             <RouterNavLink to="/profile" className={({ isActive }) => navLinkClass({ isActive })}>

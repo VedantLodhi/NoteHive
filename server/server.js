@@ -50,6 +50,7 @@ const notesRoutes = require("./routes/notesRoutes");
 const triviaRoutes = require("./routes/triviaRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const documentRoutes = require("./routes/documentRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api", userRoutes);
@@ -57,6 +58,7 @@ app.use("/api", notesRoutes);
 app.use("/api", triviaRoutes);
 app.use("/api", uploadRoutes);
 app.use("/api", documentRoutes);
+app.use("/api", chatRoutes);
 
 // Root route
 app.get("/", (req, res) => {

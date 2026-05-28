@@ -11,6 +11,8 @@ const {
   getDocumentChunks,
   generateDocumentEmbeddings,
   searchDocumentChunks,
+  askDocumentQuestion,
+  deleteDocument,
 } = require("../controllers/documentController");
 
 // Use verifyToken middleware to protect routes
@@ -23,5 +25,7 @@ router.post("/documents/:id/chunk", generateDocumentChunks);
 router.get("/documents/:id/chunks", getDocumentChunks);
 router.post("/documents/:id/embed", generateDocumentEmbeddings);
 router.post("/documents/:id/search", searchDocumentChunks);
+router.post("/documents/:id/ask", askDocumentQuestion);
+router.delete("/documents/:id", deleteDocument);
 
 module.exports = router;
