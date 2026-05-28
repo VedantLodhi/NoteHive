@@ -127,9 +127,10 @@ const parseInlineFormatting = (text, onSourceClick) => {
   const boldRegex = /(\*\*.*?\*\*)/g;
   parts = parts.flatMap(part => typeof part === "string" ? part.split(boldRegex) : [part]);
 
-  const codeRegex = /(/g; // Wait, correct character split ` for inline codes
-  const fixedCodeRegex = /(`.*?`)/g;
-  parts = parts.flatMap(part => typeof part === "string" ? part.split(fixedCodeRegex) : [part]);
+   const codeRegex = /(`[^`]+`)/g;
+parts = parts.flatMap(part =>
+  typeof part === "string" ? part.split(codeRegex) : [part]
+);
 
   const sourceRegex = /(\[Source\s+\d+\])/g;
   parts = parts.flatMap(part => typeof part === "string" ? part.split(sourceRegex) : [part]);
