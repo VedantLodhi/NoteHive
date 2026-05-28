@@ -166,6 +166,7 @@ const generateDocumentChunks = asyncHandler(async (req, res) => {
   } catch (error) {
     // Revert status on failure
     document.status = "failed";
+    document.processingStage = "failed";
     document.errorMessage = error.message;
     await document.save();
 
@@ -273,6 +274,7 @@ const generateDocumentEmbeddings = asyncHandler(async (req, res) => {
   } catch (error) {
     // 8. Revert status on failure
     document.status = "failed";
+    document.processingStage = "failed";
     document.errorMessage = error.message;
     await document.save();
 

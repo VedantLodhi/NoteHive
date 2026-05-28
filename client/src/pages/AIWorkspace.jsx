@@ -294,13 +294,13 @@ const AIWorkspace = () => {
       const response = await generateChunks(docId);
       if (response && response.success) {
         showToast("success", `Chunks generated successfully! Segment count: ${response.chunkCount}`);
-        await fetchDocs();
       }
     } catch (err) {
       console.error(err);
       showToast("error", err.response?.data?.message || "Failed to segment document text.");
     } finally {
       setChunkingId(null);
+      await fetchDocs();
     }
   };
 
@@ -311,13 +311,13 @@ const AIWorkspace = () => {
       const response = await generateEmbeddings(docId);
       if (response && response.success) {
         showToast("success", `Embeddings generated successfully! Processed: ${response.processedCount}`);
-        await fetchDocs();
       }
     } catch (err) {
       console.error(err);
       showToast("error", err.response?.data?.message || "Failed to generate vector embeddings.");
     } finally {
       setEmbeddingId(null);
+      await fetchDocs();
     }
   };
 
@@ -358,6 +358,7 @@ const AIWorkspace = () => {
       setSelectedDoc(null);
       setActiveSession(null);
       setMessages([]);
+      setChatSessions([]);
     }
 
     showToast("info", "Purging document and cascading files...");

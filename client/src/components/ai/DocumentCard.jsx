@@ -1,5 +1,5 @@
 import React from "react";
-import { FaCalendarAlt, FaBuffer, FaNetworkWired, FaComments, FaTrashAlt, FaSpinner } from "react-icons/fa";
+import { FaCalendarAlt, FaBuffer, FaNetworkWired, FaComments, FaTrashAlt, FaSpinner, FaSync } from "react-icons/fa";
 
 const DocumentCard = ({
   doc,
@@ -11,11 +11,13 @@ const DocumentCard = ({
   chunkingId,
   embeddingId,
 }) => {
+  // 1. Temporarily add logging
+  console.log("DocumentCard document:", doc);
+
   const isChunking = chunkingId === doc._id || doc.processingStage === "chunking";
   const isEmbedding = embeddingId === doc._id || doc.processingStage === "embedding";
 
   const stage = doc.processingStage || "initial";
-  const status = doc.status || "uploaded";
 
   const formatDate = (dateString) => {
     if (!dateString) return "";
@@ -27,16 +29,8 @@ const DocumentCard = ({
     });
   };
 
-  // 1. Dynamic status pill builder
+  // 2. Dynamic status pill builder using processingStage as the ONLY source of truth
   const getStatusBadge = () => {
-    if (status === "failed") {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-danger/15 border border-nh-danger/30 text-nh-danger shadow-[0_0_8px_rgba(224,122,122,0.15)] animate-pulse select-none">
-          Failed
-        </span>
-      );
-    }
-
     switch (stage) {
       case "initial":
       case "text_extracted":
@@ -48,19 +42,19 @@ const DocumentCard = ({
       case "chunking":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-accent-soft/30 border border-nh-accent/30 text-nh-accent animate-pulse shadow-[0_0_8px_rgba(154,123,98,0.2)] select-none">
-            Segmenting...
+            Chunking
           </span>
         );
       case "chunked":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-primary/15 border border-nh-primary/30 text-nh-primary select-none">
-            Segmented
+            Chunked
           </span>
         );
       case "embedding":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-accent-soft/30 border border-nh-accent/30 text-nh-accent animate-pulse shadow-[0_0_8px_rgba(154,123,98,0.2)] select-none">
-            Vectorizing...
+            Embedding
           </span>
         );
       case "embedded":
@@ -69,10 +63,16 @@ const DocumentCard = ({
             Ready for Chat
           </span>
         );
+      case "failed":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-danger/15 border border-nh-danger/30 text-nh-danger shadow-[0_0_8px_rgba(224,122,122,0.15)] animate-pulse select-none">
+            Failed
+          </span>
+        );
       default:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-surface-2 border border-nh-border text-nh-muted select-none">
-            Ingested
+            Uploaded
           </span>
         );
     }
@@ -141,7 +141,7 @@ const DocumentCard = ({
               {isChunking ? (
                 <>
                   <FaSpinner className="animate-spin text-xs" />
-                  <span>Segmenting...</span>
+                  <span>Chunking...</span>
                 </>
               ) : (
                 <>
@@ -152,18 +152,30 @@ const DocumentCard = ({
             </button>
           )}
 
-          {/* Action 2: Chunked but embeddings not built */}
-          {(stage === "chunked" || stage === "chunking") && (
+          {/* Action 2: Chunking state */}
+          {stage === "chunking" && (
             <button
               type="button"
-              disabled={isEmbedding || isChunking || stage === "chunking"}
+              disabled
+              className="nh-btn nh-btn-primary flex-1 justify-center text-xs py-2 bg-gradient-to-r from-nh-primary to-nh-primary-deep opacity-60 cursor-not-allowed"
+            >
+              <FaSpinner className="animate-spin text-xs" />
+              <span>Chunking...</span>
+            </button>
+          )}
+
+          {/* Action 3: Chunked but embeddings not built */}
+          {stage === "chunked" && (
+            <button
+              type="button"
+              disabled={isEmbedding || isChunking}
               onClick={() => onGenerateEmbeddings(doc._id)}
               className="nh-btn nh-btn-primary flex-1 justify-center text-xs py-2 bg-gradient-to-r from-nh-primary to-nh-primary-deep"
             >
-              {isEmbedding || stage === "chunking" ? (
+              {isEmbedding ? (
                 <>
                   <FaSpinner className="animate-spin text-xs" />
-                  <span>Vectorizing...</span>
+                  <span>Embedding...</span>
                 </>
               ) : (
                 <>
@@ -174,11 +186,22 @@ const DocumentCard = ({
             </button>
           )}
 
-          {/* Action 3: Fully Vectorized & Embedded */}
-          {(stage === "embedded" || stage === "embedding") && (
+          {/* Action 4: Embedding state */}
+          {stage === "embedding" && (
             <button
               type="button"
-              disabled={isEmbedding || stage === "embedding"}
+              disabled
+              className="nh-btn nh-btn-primary flex-1 justify-center text-xs py-2 bg-gradient-to-r from-nh-primary to-nh-primary-deep opacity-60 cursor-not-allowed"
+            >
+              <FaSpinner className="animate-spin text-xs" />
+              <span>Embedding...</span>
+            </button>
+          )}
+
+          {/* Action 5: Fully Vectorized & Embedded */}
+          {stage === "embedded" && (
+            <button
+              type="button"
               onClick={() => onSelect(doc)}
               className={`nh-btn flex-1 justify-center text-xs py-2 transition-all ${
                 isSelected 
@@ -186,12 +209,7 @@ const DocumentCard = ({
                   : "nh-btn-primary bg-gradient-to-r from-nh-primary to-nh-primary-deep hover:shadow-md"
               }`}
             >
-              {isEmbedding || stage === "embedding" ? (
-                <>
-                  <FaSpinner className="animate-spin text-xs" />
-                  <span>Vectorizing...</span>
-                </>
-              ) : isSelected ? (
+              {isSelected ? (
                 <>
                   <FaComments className="text-xs animate-pulse" />
                   <span>Active in Chat</span>
@@ -202,6 +220,24 @@ const DocumentCard = ({
                   <span>Open Chat</span>
                 </>
               )}
+            </button>
+          )}
+
+          {/* Action 6: Failed state with retry capabilities */}
+          {stage === "failed" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (doc.chunkCount > 0) {
+                  onGenerateEmbeddings(doc._id);
+                } else {
+                  onGenerateChunks(doc._id);
+                }
+              }}
+              className="nh-btn flex-1 justify-center text-xs py-2 bg-gradient-to-r from-nh-danger to-nh-danger/80 text-white font-bold border-none hover:shadow-md"
+            >
+              <FaSync className="text-xs mr-1" />
+              <span>{doc.chunkCount > 0 ? "Retry Embedding" : "Retry Chunking"}</span>
             </button>
           )}
 
