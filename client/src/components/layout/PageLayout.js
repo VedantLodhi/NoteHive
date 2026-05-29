@@ -5,7 +5,7 @@ import React from "react";
  */
 export default function PageLayout({ eyebrow, title, subtitle, children, className = "" }) {
   return (
-    <div className={`w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 ${className}`}>
+    <div className={`w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 ${className}`}>
       {(eyebrow || title || subtitle) && (
         <header className="mb-10 md:mb-12">
           {eyebrow && (

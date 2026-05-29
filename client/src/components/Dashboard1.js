@@ -19,10 +19,10 @@ import {
 
 const navLinkClass = ({ isActive }) =>
   [
-    "group flex items-center gap-3 rounded-nh-sm px-3 py-2.5 text-sm font-medium transition-all duration-200",
+    "group flex items-center gap-3.5 rounded-nh px-4 py-3 text-sm font-semibold tracking-wide transition-all duration-250 relative",
     isActive
-      ? "bg-nh-accent-soft text-nh-text shadow-nh-soft border border-nh-border"
-      : "text-nh-muted hover:text-nh-text hover:bg-nh-surface-2/80 border border-transparent",
+      ? "bg-nh-accent-soft/30 text-nh-primary border-l-4 border-nh-accent shadow-[0_2px_12px_rgba(196,168,130,0.12)] pl-3"
+      : "text-nh-muted hover:text-nh-text hover:bg-nh-surface-2/60 border-l-4 border-transparent hover:translate-x-1",
   ].join(" ");
 
 const Dashboard1 = ({ username: appUsername } = {}) => {
@@ -81,7 +81,7 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
 
       <aside
         className={[
-          "z-40 flex w-[min(18rem,88vw)] shrink-0 flex-col border-r border-nh-border bg-nh-surface/95 px-4 py-6 backdrop-blur-md transition-transform duration-300 ease-out md:static md:translate-x-0",
+          "z-40 flex w-[min(18rem,88vw)] shrink-0 flex-col border-r border-nh-border bg-nh-surface/95 px-4 py-6 backdrop-blur-md transition-transform duration-300 ease-out md:sticky md:top-0 md:h-screen md:overflow-y-auto md:translate-x-0",
           menuOpen ? "fixed inset-y-0 left-0 translate-x-0 shadow-nh" : "fixed -translate-x-full md:translate-x-0",
         ].join(" ")}
       >
@@ -104,47 +104,47 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
         </div>
 
         <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-nh-muted">Menu</p>
-        <nav className="flex flex-col gap-1" onClick={closeMobileMenu}>
+        <nav className="flex flex-col gap-2.5" onClick={closeMobileMenu}>
           <RouterNavLink to="/" end className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaHome className="opacity-70 group-hover:opacity-100" aria-hidden />
+            <FaHome className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             Home
           </RouterNavLink>
           <RouterNavLink to="about" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaInfoCircle className="opacity-70 group-hover:opacity-100" aria-hidden />
+            <FaInfoCircle className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             About
           </RouterNavLink>
           <RouterNavLink to="notes" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaStickyNote className="opacity-70 group-hover:opacity-100" aria-hidden />
+            <FaStickyNote className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             Notes
           </RouterNavLink>
           <RouterNavLink to="cp-trivia" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaPuzzlePiece className="opacity-70 group-hover:opacity-100" aria-hidden />
+            <FaPuzzlePiece className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             Trivia &amp; Quiz
           </RouterNavLink>
           <RouterNavLink to="ai-workspace" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaBrain className="opacity-70 group-hover:opacity-100" aria-hidden />
+            <FaBrain className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             AI Workspace
           </RouterNavLink>
           {username && (
             <RouterNavLink to="/profile" className={({ isActive }) => navLinkClass({ isActive })}>
-              <FaUser className="opacity-70 group-hover:opacity-100" aria-hidden />
+              <FaUser className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
               Profile
             </RouterNavLink>
           )}
           {username && (
             <RouterNavLink to="create-note" className={({ isActive }) => navLinkClass({ isActive })}>
-              <FaPenFancy className="opacity-70 group-hover:opacity-100" aria-hidden />
+              <FaPenFancy className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
               Create note
             </RouterNavLink>
           )}
           {role === "admin" && (
             <>
               <RouterNavLink to="/admin" className={({ isActive }) => navLinkClass({ isActive })}>
-                <FaUsersCog className="opacity-70 group-hover:opacity-100" aria-hidden />
+                <FaUsersCog className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
                 Admin
               </RouterNavLink>
               <RouterNavLink to="/admin/noteManager" className={({ isActive }) => navLinkClass({ isActive })}>
-                <FaStickyNote className="opacity-70 group-hover:opacity-100" aria-hidden />
+                <FaStickyNote className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
                 Note manager
               </RouterNavLink>
             </>
@@ -155,19 +155,19 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
 
         <div className="mt-auto space-y-4">
           {username ? (
-            <div className="nh-card rounded-nh-sm p-3">
-              <div className="flex items-center gap-3">
+            <div className="nh-card rounded-nh p-4 bg-nh-surface/40 backdrop-blur-md border border-nh-accent/20 shadow-nh-soft transition-all duration-300 hover:border-nh-accent/40">
+              <div className="flex items-center gap-3.5">
                 <img
                   src={profilePic}
                   alt=""
-                  className="h-11 w-11 shrink-0 rounded-full border border-nh-border-strong object-cover"
+                  className="h-12 w-12 shrink-0 rounded-full border-2 border-nh-accent object-cover shadow-sm transition duration-300 hover:scale-105"
                 />
                 <div className="min-w-0 flex-1 text-left">
-                  <p className="truncate text-sm font-semibold text-nh-text">{username}</p>
+                  <p className="truncate text-sm font-bold tracking-tight text-nh-text">{username}</p>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-nh-danger transition hover:underline"
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-nh-danger/90 transition duration-200 hover:text-nh-danger hover:underline"
                   >
                     <FaSignOutAlt className="shrink-0" aria-hidden />
                     Log out
@@ -197,9 +197,9 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
           <button
             type="button"
             onClick={toggleDarkMode}
-            className="flex w-full items-center justify-center gap-2 rounded-nh-sm border border-nh-border bg-nh-surface-2/50 py-2.5 text-sm text-nh-muted transition hover:border-nh-accent hover:text-nh-text"
+            className="flex w-full items-center justify-center gap-2.5 rounded-nh border border-nh-border bg-nh-surface-2/60 py-3 text-sm font-semibold text-nh-muted transition-all duration-200 hover:border-nh-accent hover:bg-nh-accent-soft/10 hover:text-nh-text shadow-sm"
           >
-            {darkMode ? <FaSun aria-hidden /> : <FaMoon aria-hidden />}
+            {darkMode ? <FaSun className="text-nh-accent animate-pulse" aria-hidden /> : <FaMoon className="text-nh-accent" aria-hidden />}
             {darkMode ? "Light appearance" : "Dark appearance"}
           </button>
         </div>

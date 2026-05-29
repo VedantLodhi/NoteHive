@@ -12,6 +12,14 @@ const Notes = () => {
   const [uploadError, setUploadError] = useState("");
   const [extractedText, setExtractedText] = useState("");
 
+  const handleMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    e.currentTarget.style.setProperty("--x", `${x}px`);
+    e.currentTarget.style.setProperty("--y", `${y}px`);
+  };
+
   const handleDownload = (
     url,
     fileName
@@ -152,13 +160,24 @@ const Notes = () => {
 
   if (loading) {
     return (
-      <PageLayout>
-        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-nh-muted">
-          <div
-            className="h-12 w-12 rounded-full border-2 border-nh-border border-t-nh-accent animate-spin"
-            aria-hidden
-          />
-          <p className="text-sm font-medium">Loading your library…</p>
+      <PageLayout eyebrow="Library" title="My notes" subtitle="Browse your collection. Each card opens the full note with comfortable reading typography.">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-nh-border pb-6 animate-pulse select-none">
+          <div className="h-4 w-16 bg-nh-border-strong rounded-full"></div>
+          <div className="flex gap-3">
+            <div className="h-10 w-28 bg-nh-border-strong rounded-nh"></div>
+            <div className="h-10 w-24 bg-nh-border-strong rounded-nh"></div>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="nh-card p-6 nh-shimmer animate-pulse space-y-4 border border-nh-border/30 rounded-nh-lg min-h-[160px]">
+              <div className="h-5 bg-nh-border-strong rounded-full w-3/4"></div>
+              <div className="h-3 bg-nh-border-strong rounded-full w-1/4"></div>
+              <div className="pt-6">
+                <div className="h-4 bg-nh-border-strong rounded-full w-24"></div>
+              </div>
+            </div>
+          ))}
         </div>
       </PageLayout>
     );
@@ -232,10 +251,14 @@ const Notes = () => {
       )}
 
       {!error && notes.length === 0 ? (
-        <div className="nh-glass-panel flex flex-col items-center px-6 py-16 text-center sm:py-20">
-          <p className="font-display text-2xl text-nh-text">Your shelf is ready</p>
-          <p className="mt-3 max-w-md text-nh-muted">Create a first note to see it appear here as a refined card.</p>
-          <Link to="/create-note" className="nh-btn nh-btn-primary mt-8 px-8">
+        <div className="nh-glass-panel flex flex-col items-center px-6 py-16 text-center sm:py-20 max-w-[800px] mx-auto w-full border border-nh-border/30 shadow-nh-soft relative overflow-hidden select-none">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-40 animate-pulse" />
+          <div className="h-14 w-14 rounded-full bg-nh-accent-soft/30 flex items-center justify-center text-nh-accent mb-5">
+            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+          </div>
+          <h3 className="font-display text-2xl text-nh-text font-bold">No notes found. Create your first note.</h3>
+          <p className="mt-3 max-w-md text-sm text-nh-muted">Start writing structure-focused notes or upload academic file archives to populate your centralized workspace shelf.</p>
+          <Link to="/create-note" className="nh-btn nh-btn-primary mt-8 px-8 py-3 text-sm">
             Create a note
           </Link>
         </div>
@@ -244,7 +267,8 @@ const Notes = () => {
           {notes.map((note) => (
             <article
               key={note._id}
-              className="group nh-card flex flex-col overflow-hidden rounded-nh-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-nh relative"
+              onMouseMove={handleMouseMove}
+              className="group nh-card nh-spotlight flex flex-col overflow-hidden rounded-nh-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-nh relative"
             >
               {note.isUploadedFile && (
                 <div className="absolute right-4 top-4 rounded bg-nh-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-nh-muted border border-nh-border shadow-sm flex items-center gap-1">

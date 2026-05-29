@@ -16,6 +16,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import NoteManager from "./pages/NoteManager";
 import CPTrivia from "./pages/CPTrivia";
 import AIWorkspace from "./pages/AIWorkspace";
+import CommandPalette from "./components/layout/CommandPalette";
+import QuickActionsDock from "./components/layout/QuickActionsDock";
 
 const App = () => {
   const [username, setUsername] = useState(localStorage.getItem("username") || null);
@@ -80,6 +82,10 @@ const AppRoutes = ({ username, setUsername, isAdmin, notes }) => {
 
       {/* Show FAQ only on the Home page */}
       {location.pathname === "/" && <FAQ />}
+
+      {/* Global SaaS UX Enhancements */}
+      <CommandPalette />
+      <QuickActionsDock />
     </>
   );
 };

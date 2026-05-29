@@ -59,7 +59,11 @@ const DocumentCard = ({
         );
       case "embedded":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-success/15 border border-nh-success/35 text-nh-success shadow-[0_0_8px_rgba(74,124,89,0.15)] select-none">
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-nh-success/15 border border-nh-success/35 text-nh-success shadow-[0_0_8px_rgba(74,124,89,0.15)] select-none">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-nh-success opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-nh-success"></span>
+            </span>
             Ready for Chat
           </span>
         );
@@ -80,16 +84,16 @@ const DocumentCard = ({
 
   return (
     <div
-      className={`nh-card p-5 transition-all duration-300 relative overflow-hidden group border ${
+      className={`nh-card p-6 md:p-7 transition-all duration-300 relative overflow-hidden group border ${
         isSelected
-          ? "border-nh-accent shadow-[0_8px_30px_rgba(154,123,98,0.18)] bg-nh-accent-soft/10 scale-[1.01]"
+          ? "border-nh-accent shadow-[0_12px_40px_rgba(154,123,98,0.22)] bg-nh-accent-soft/10 scale-[1.01]"
           : "hover:border-nh-accent/30 hover:shadow-nh-soft"
       }`}
     >
       {/* active glow tab */}
       {isSelected && (
-        <div className="absolute top-0 right-0 h-10 w-10 overflow-hidden pointer-events-none select-none">
-          <div className="bg-nh-accent text-white font-bold text-[8px] uppercase tracking-wider py-0.5 text-center w-[60px] absolute rotate-45 top-[8px] -right-[15px] shadow-sm">
+        <div className="absolute top-0 right-0 h-12 w-12 overflow-hidden pointer-events-none select-none">
+          <div className="bg-nh-accent text-white font-bold text-[8px] uppercase tracking-wider py-0.5 text-center w-[60px] absolute rotate-45 top-[10px] -right-[15px] shadow-sm">
             Active
           </div>
         </div>

@@ -99,7 +99,7 @@ const UploadCard = ({ onUploadSuccess }) => {
   };
 
   return (
-    <div className="nh-card p-6 md:p-8 flex flex-col justify-between">
+    <div className="nh-card p-8 md:p-10 flex flex-col justify-between border border-nh-border/30 shadow-nh-soft">
       <div>
         <h3 className="font-display text-2xl text-nh-text mb-2">Ingest Document</h3>
         <p className="text-sm text-nh-muted mb-6">
@@ -111,12 +111,12 @@ const UploadCard = ({ onUploadSuccess }) => {
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`group border-2 border-dashed rounded-nh p-8 text-center cursor-pointer transition-all duration-300 ${
+          className={`group border-2 border-dashed rounded-nh p-14 text-center cursor-pointer transition-all duration-300 ${
             uploading ? "pointer-events-none opacity-60" : ""
           } ${
             file
-              ? "border-nh-accent bg-nh-accent-soft/30"
-              : "border-nh-border hover:border-nh-accent hover:bg-nh-surface-2/40"
+              ? "border-nh-accent bg-nh-accent-soft/35 shadow-[0_0_20px_rgba(212,184,150,0.2)]"
+              : "border-nh-border/80 hover:border-nh-accent hover:bg-nh-accent-soft/10 hover:shadow-[0_0_15px_rgba(212,184,150,0.1)]"
           }`}
         >
           <input
@@ -130,20 +130,20 @@ const UploadCard = ({ onUploadSuccess }) => {
           {getFileIcon()}
 
           {file ? (
-            <div className="space-y-1">
-              <p className="font-semibold text-nh-text truncate max-w-xs mx-auto">
+            <div className="space-y-2">
+              <p className="font-bold text-nh-text truncate max-w-sm mx-auto text-base">
                 {file.name}
               </p>
-              <p className="text-xs text-nh-muted">
+              <p className="text-xs font-semibold text-nh-accent">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB
               </p>
             </div>
           ) : (
-            <div>
-              <p className="font-medium text-nh-text">
-                Drag and drop your file here, or <span className="text-nh-primary underline">browse</span>
+            <div className="space-y-2">
+              <p className="font-bold text-nh-text text-base md:text-lg">
+                Drag and drop your file here, or <span className="text-nh-accent underline group-hover:text-nh-primary-deep transition-colors">browse</span>
               </p>
-              <p className="text-xs text-nh-muted mt-1.5">
+              <p className="text-xs font-semibold text-nh-muted">
                 Supports PDF, DOC, DOCX up to 10MB
               </p>
             </div>
@@ -152,17 +152,17 @@ const UploadCard = ({ onUploadSuccess }) => {
 
         {/* Upload Progress Bar */}
         {uploading && (
-          <div className="mt-6 space-y-2 animate-pulse">
-            <div className="flex justify-between text-xs font-semibold text-nh-text">
-              <span className="flex items-center gap-1.5">
-                <FaSpinner className="animate-spin text-nh-primary" />
-                Uploading document...
+          <div className="mt-8 space-y-2.5 animate-pulse">
+            <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-nh-text">
+              <span className="flex items-center gap-2">
+                <FaSpinner className="animate-spin text-nh-accent" />
+                Uploading document to vector labs...
               </span>
-              <span>{progress}%</span>
+              <span className="text-nh-accent">{progress}%</span>
             </div>
-            <div className="h-2 w-full bg-nh-surface-2 rounded-full overflow-hidden border border-nh-border">
+            <div className="h-3 w-full bg-nh-surface-2 rounded-full overflow-hidden border border-nh-border/30">
               <div
-                className="h-full bg-gradient-to-r from-nh-accent to-nh-primary transition-all duration-300 ease-out rounded-full"
+                className="h-full bg-gradient-to-r from-nh-accent to-nh-primary transition-all duration-300 ease-out rounded-full nh-shimmer"
                 style={{ width: `${progress}%` }}
               />
             </div>
