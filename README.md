@@ -1,78 +1,144 @@
-# 🧠 NoteHive — AI-Powered Knowledge Retrieval & Learning Platform
+# 🧠 NoteHive — AI Knowledge Workspace with RAG, Semantic Search & Document Intelligence
 
-> Transforming static study material into an intelligent AI-driven learning experience.
+> Transform static documents into an intelligent, conversational knowledge system powered by Retrieval-Augmented Generation (RAG), semantic search, and real-time AI interactions.
 
-NoteHive is an advanced full-stack MERN application that enables users to upload documents, generate AI-powered quizzes, perform semantic search over notes, and build a personalized knowledge retrieval system using modern AI pipelines.
+NoteHive is a production-ready AI-powered knowledge workspace that enables users to upload PDFs and DOCX files, generate embeddings, perform semantic retrieval, chat with documents, generate quizzes, explore source citations, and visualize document knowledge through an interactive workspace.
 
-Built with scalable backend architecture, vector embeddings, semantic retrieval, and intelligent document processing, NoteHive goes beyond a traditional notes application and evolves into an AI-powered knowledge assistant.
+Built using a modern MERN architecture, Gemini LLM integration, vector embeddings, semantic search, and real-time streaming, NoteHive evolves beyond a traditional notes application into a full-fledged AI document intelligence platform.
 
 ---
 
-# 🚀 Core Features
+# 🚀 Key Features
 
-## 📄 Intelligent Document Ingestion
+## 📄 Intelligent Document Processing
 
-* Upload PDF and DOCX files
+* Upload PDF and DOCX documents
 * Automated text extraction pipeline
-* Persistent document storage
-* Metadata tracking and processing status management
+* Document metadata management
+* Processing status tracking
+* Persistent storage and retrieval
 
-## ✂️ AI Chunking Pipeline
+---
 
-* Smart document chunk generation
-* Configurable chunk overlap support
-* Optimized for semantic retrieval workflows
-* Efficient chunk indexing and storage
+## ✂️ Semantic Chunking Pipeline
 
-## 🧠 AI Embeddings Pipeline
+* Intelligent document chunk generation
+* Context-preserving chunk overlap
+* Optimized retrieval granularity
+* Chunk indexing and storage
+* Page-aware document segmentation
 
-* Gemini-powered vector embedding generation
-* 768-dimensional optimized embeddings
+---
+
+## 🧠 Embedding Generation
+
+* Gemini-powered embedding generation
+* High-dimensional vector representations
 * Batch embedding processing
-* Embedding status tracking and retry-safe architecture
+* Embedding status monitoring
+* Retry-safe processing workflows
+
+---
 
 ## 🔍 Semantic Search Engine
 
-* Cosine similarity–based semantic retrieval
-* Intelligent context matching
-* Relevance score ranking
-* Custom in-memory vector search pipeline
+* Cosine similarity retrieval
+* Semantic vector search
+* Context ranking and scoring
+* Intelligent chunk matching
+* Relevance-based retrieval pipeline
 
-## 🤖 AI Quiz Generation
+---
 
-* Generate quizzes from uploaded study material
-* AI-assisted learning workflows
-* Personalized revision support
+## 🤖 Conversational AI Workspace
 
-## 🔐 Secure Authentication
+* Chat with uploaded documents
+* Stateful conversation memory
+* Context-aware follow-up questions
+* Grounded AI responses
+* Real-time response streaming
 
-* JWT-based authentication system
-* Protected APIs and secure routes
-* User-specific document ownership validation
+---
 
-## ⚡ Scalable Backend Architecture
+## 📚 Retrieval-Augmented Generation (RAG)
 
-* Modular service-based architecture
-* Clean controller/service separation
-* Centralized error handling
-* Async middleware architecture
+* Document retrieval before generation
+* Context grounding
+* Hallucination reduction
+* Multi-chunk context assembly
+* Source-aware response generation
+
+---
+
+## 📖 Source Explorer
+
+* Interactive citation navigation
+* PDF source highlighting
+* Page-level source tracing
+* Evidence-backed answers
+* NotebookLM-inspired exploration experience
+
+---
+
+## 🕸 Knowledge Graph Visualization
+
+* Interactive document structure exploration
+* Semantic topic grouping
+* Knowledge relationship mapping
+* Chunk-level navigation
+* AI-assisted concept discovery
+
+---
+
+## 📝 AI Quiz Generation
+
+* Generate quizzes directly from documents
+* Context-aware question generation
+* Personalized revision workflows
+* Knowledge reinforcement system
+
+---
+
+## ⚡ Real-Time AI Streaming
+
+* Server-Sent Events (SSE)
+* Token-by-token response generation
+* ChatGPT-style user experience
+* Low-latency response delivery
+
+---
+
+## 🔐 Authentication & Security
+
+* JWT Authentication
+* Protected APIs
+* User-specific document ownership
+* Secure route authorization
 
 ---
 
 # 🏗 AI Pipeline Architecture
 
 ```text
-PDF/DOCX Upload
-        ↓
+PDF / DOCX Upload
+         ↓
 Text Extraction
-        ↓
+         ↓
 Document Chunking
-        ↓
-Vector Embedding Generation
-        ↓
-Semantic Similarity Search
-        ↓
-AI-Powered Retrieval
+         ↓
+Embedding Generation
+         ↓
+Vector Storage
+         ↓
+Cosine Similarity Search
+         ↓
+Context Retrieval
+         ↓
+RAG Context Assembly
+         ↓
+Gemini LLM Generation
+         ↓
+Real-Time Streaming Response
 ```
 
 ---
@@ -82,8 +148,9 @@ AI-Powered Retrieval
 ## Frontend
 
 * React.js
-* JavaScript
 * Tailwind CSS
+* Framer Motion
+* React Router
 
 ## Backend
 
@@ -95,23 +162,29 @@ AI-Powered Retrieval
 
 * MongoDB
 
-## Authentication & Security
+## Authentication
 
 * JWT Authentication
-* AES Encryption
 
-## AI & Retrieval
+## AI & RAG
 
 * Google Gemini API
+* Retrieval-Augmented Generation (RAG)
 * Vector Embeddings
-* Semantic Retrieval
-* Cosine Similarity Search
+* Semantic Search
+* Cosine Similarity
+* Context Retrieval
+* Prompt Engineering
 
-## File Processing
+## Real-Time Communication
 
-* Multer
+* Server-Sent Events (SSE)
+
+## Document Processing
+
 * PDF-Parse
 * Mammoth
+* Multer
 
 ## Deployment
 
@@ -130,33 +203,53 @@ backend/
 ├── routes/
 ├── middlewares/
 ├── rag/
+├── retrieval/
 ├── vector/
-├── agents/
+├── ai/
 ├── utils/
 └── config/
 ```
 
 ---
 
-# ✨ Highlights
+# ✨ Technical Highlights
 
-* Built a complete AI document ingestion pipeline
-* Implemented custom semantic retrieval without LangChain
-* Designed scalable vector-search architecture
-* Integrated Gemini embeddings for intelligent document understanding
-* Developed production-ready modular backend structure
-* Implemented secure JWT-protected AI APIs
+* Built a complete Retrieval-Augmented Generation (RAG) pipeline from scratch.
+* Implemented semantic chunking, embedding generation, and cosine similarity retrieval without relying on LangChain.
+* Developed stateful conversational memory for document-centric AI interactions.
+* Built real-time AI streaming using Server-Sent Events (SSE).
+* Designed NotebookLM-inspired Source Explorer with citation grounding and PDF navigation.
+* Engineered an interactive Knowledge Graph for document intelligence visualization.
+* Implemented document-level summarization using multi-chunk context aggregation.
+* Developed a scalable modular backend architecture for AI workloads.
 
 ---
 
-# 📌 Future Enhancements
+# 🎯 What Makes NoteHive Different?
 
-* Full RAG (Retrieval-Augmented Generation) implementation
-* AI chat with uploaded documents
+Unlike traditional note-taking applications, NoteHive combines:
+
+* AI-powered document understanding
+* Semantic search
+* Conversational retrieval
+* Source-grounded responses
+* Knowledge graph exploration
+* Intelligent quiz generation
+* Real-time streaming AI
+
+into a single unified workspace.
+
+---
+
+# 🚀 Future Roadmap
+
+* Multi-document retrieval
+* Cross-document semantic comparison
+* Flashcard generation
+* AI study planner
+* Workspace collaboration
 * Vector database integration (Pinecone / Weaviate)
-* Multi-document semantic retrieval
-* Real-time collaborative notes
-* AI-generated summaries & flashcards
+* Agentic AI workflows
 
 ---
 
@@ -164,11 +257,10 @@ backend/
 
 ### Vedant Lodhi
 
-* Full Stack Developer
-* AI & Backend Engineering Enthusiast
+Full Stack Developer | AI Engineering Enthusiast
 
 ---
 
-# ⭐ If you like this project
+# ⭐ Support
 
-Give it a ⭐ on GitHub and support the project!
+If you found this project interesting, consider giving it a star and sharing feedback.
