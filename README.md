@@ -1,10 +1,22 @@
 # 🧠 NoteHive — AI Knowledge Workspace with RAG, Semantic Search & Document Intelligence
 
-> Transform static documents into an intelligent, conversational knowledge system powered by Retrieval-Augmented Generation (RAG), semantic search, and real-time AI interactions.
+> Transform static documents into an intelligent, conversational knowledge system powered by Retrieval-Augmented Generation (RAG), semantic search, vector embeddings, and real-time AI interactions.
 
-NoteHive is a production-ready AI-powered knowledge workspace that enables users to upload PDFs and DOCX files, generate embeddings, perform semantic retrieval, chat with documents, generate quizzes, explore source citations, and visualize document knowledge through an interactive workspace.
+NoteHive is a production-ready AI-powered knowledge workspace that enables users to upload PDFs and DOCX files, generate embeddings, perform semantic retrieval, chat with documents, generate quizzes, explore source citations, and visualize document knowledge through an interactive AI workspace.
 
-Built using a modern MERN architecture, Gemini LLM integration, vector embeddings, semantic search, and real-time streaming, NoteHive evolves beyond a traditional notes application into a full-fledged AI document intelligence platform.
+Built using a modern MERN architecture, Google Gemini integration, vector embeddings, semantic retrieval, Knowledge Graph visualization, and real-time streaming, NoteHive evolves beyond a traditional notes application into a complete AI document intelligence platform.
+
+---
+
+# 🌐 Live Demo
+
+### 🚀 Frontend (Vercel)
+
+https://note-hive-virid.vercel.app/
+
+### ⚙ Backend API (Render)
+
+https://notehive-vijz.onrender.com
 
 ---
 
@@ -92,7 +104,7 @@ Built using a modern MERN architecture, Gemini LLM integration, vector embedding
 
 ## 📝 AI Quiz Generation
 
-* Generate quizzes directly from documents
+* Generate quizzes directly from uploaded documents
 * Context-aware question generation
 * Personalized revision workflows
 * Knowledge reinforcement system
@@ -103,8 +115,18 @@ Built using a modern MERN architecture, Gemini LLM integration, vector embedding
 
 * Server-Sent Events (SSE)
 * Token-by-token response generation
-* ChatGPT-style user experience
-* Low-latency response delivery
+* ChatGPT-style interaction
+* Low-latency streaming responses
+
+---
+
+## 📊 Personalized Analytics Dashboard
+
+* User-specific document statistics
+* Knowledge source tracking
+* Conversation analytics
+* Quiz completion tracking
+* Dynamic dashboard insights
 
 ---
 
@@ -117,14 +139,14 @@ Built using a modern MERN architecture, Gemini LLM integration, vector embedding
 
 ---
 
-# 🏗 AI Pipeline Architecture
+# 🏗 RAG Workflow Architecture
 
 ```text
 PDF / DOCX Upload
          ↓
 Text Extraction
          ↓
-Document Chunking
+Semantic Chunking
          ↓
 Embedding Generation
          ↓
@@ -143,6 +165,20 @@ Real-Time Streaming Response
 
 ---
 
+# 📊 Engineering Highlights
+
+* Built a complete Retrieval-Augmented Generation (RAG) pipeline from scratch
+* Implemented semantic chunking and vector retrieval without LangChain
+* Developed document-level conversational AI workflows
+* Built a custom cosine similarity semantic search engine
+* Designed a Knowledge Graph visualization layer for document intelligence
+* Implemented NotebookLM-style source grounding and citation navigation
+* Developed streaming AI responses using Server-Sent Events (SSE)
+* Built secure JWT-authenticated APIs with user-scoped analytics
+* Deployed production-ready frontend and backend infrastructure
+
+---
+
 # 🛠 Tech Stack
 
 ## Frontend
@@ -151,6 +187,7 @@ Real-Time Streaming Response
 * Tailwind CSS
 * Framer Motion
 * React Router
+* Axios
 
 ## Backend
 
@@ -160,20 +197,17 @@ Real-Time Streaming Response
 
 ## Database
 
-* MongoDB
+* MongoDB Atlas
+* Mongoose
 
-## Authentication
-
-* JWT Authentication
-
-## AI & RAG
+## AI & Retrieval
 
 * Google Gemini API
 * Retrieval-Augmented Generation (RAG)
 * Vector Embeddings
 * Semantic Search
-* Cosine Similarity
-* Context Retrieval
+* Cosine Similarity Retrieval
+* Context Assembly
 * Prompt Engineering
 
 ## Real-Time Communication
@@ -185,6 +219,10 @@ Real-Time Streaming Response
 * PDF-Parse
 * Mammoth
 * Multer
+
+## Authentication
+
+* JWT Authentication
 
 ## Deployment
 
@@ -212,16 +250,32 @@ backend/
 
 ---
 
-# ✨ Technical Highlights
+# 📸 Application Modules
 
-* Built a complete Retrieval-Augmented Generation (RAG) pipeline from scratch.
-* Implemented semantic chunking, embedding generation, and cosine similarity retrieval without relying on LangChain.
-* Developed stateful conversational memory for document-centric AI interactions.
-* Built real-time AI streaming using Server-Sent Events (SSE).
-* Designed NotebookLM-inspired Source Explorer with citation grounding and PDF navigation.
-* Engineered an interactive Knowledge Graph for document intelligence visualization.
-* Implemented document-level summarization using multi-chunk context aggregation.
-* Developed a scalable modular backend architecture for AI workloads.
+### Dashboard
+
+* Personalized analytics
+* User-specific activity tracking
+* Knowledge workspace overview
+
+### AI Workspace
+
+* Document ingestion
+* Chunk generation
+* Embedding workflows
+* RAG-powered conversations
+
+### Knowledge Graph
+
+* Visual document exploration
+* Semantic topic clustering
+* Chunk relationship mapping
+
+### Source Explorer
+
+* Citation grounding
+* PDF navigation
+* Evidence-backed responses
 
 ---
 
@@ -235,32 +289,37 @@ Unlike traditional note-taking applications, NoteHive combines:
 * Source-grounded responses
 * Knowledge graph exploration
 * Intelligent quiz generation
-* Real-time streaming AI
+* Real-time AI streaming
 
-into a single unified workspace.
+into a single unified AI workspace.
 
 ---
 
 # 🚀 Future Roadmap
 
-* Multi-document retrieval
+* Multi-document RAG
 * Cross-document semantic comparison
 * Flashcard generation
 * AI study planner
 * Workspace collaboration
-* Vector database integration (Pinecone / Weaviate)
+* Pinecone / Weaviate integration
+* Hybrid Search (Keyword + Semantic)
 * Agentic AI workflows
 
 ---
 
 # 👨‍💻 Author
 
-### Vedant Lodhi
+## Vedant Lodhi
 
 Full Stack Developer | AI Engineering Enthusiast
+
+GitHub: https://github.com/VedantLodhi
 
 ---
 
 # ⭐ Support
 
 If you found this project interesting, consider giving it a star and sharing feedback.
+
+Every ⭐ helps support future development and AI engineering projects.
