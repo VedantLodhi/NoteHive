@@ -11,9 +11,6 @@ const DocumentCard = ({
   chunkingId,
   embeddingId,
 }) => {
-  // 1. Temporarily add logging
-  console.log("DocumentCard document:", doc);
-
   const isChunking = chunkingId === doc._id || doc.processingStage === "chunking";
   const isEmbedding = embeddingId === doc._id || doc.processingStage === "embedding";
 
@@ -84,7 +81,7 @@ const DocumentCard = ({
 
   return (
     <div
-      className={`nh-card p-6 md:p-7 transition-all duration-300 relative overflow-hidden group border ${
+      className={`nh-card p-6 md:p-7 transition-all duration-300 relative overflow-hidden group border flex-shrink-0 ${
         isSelected
           ? "border-nh-accent shadow-[0_12px_40px_rgba(154,123,98,0.22)] bg-nh-accent-soft/10 scale-[1.01]"
           : "hover:border-nh-accent/30 hover:shadow-nh-soft"
@@ -105,8 +102,17 @@ const DocumentCard = ({
           <div className="flex items-center justify-between gap-3 mb-2 pr-4">
             <h4 
               className="font-display text-lg text-nh-text truncate max-w-[85%] select-text font-bold cursor-pointer"
-              onClick={() => stage === "embedded" && onSelect(doc)}
-              title={stage === "embedded" ? "Click to open chat session" : ""}
+              onClick={() => {
+                const hasChunks = ["chunked", "embedding", "embedded"].includes(stage) || doc.chunkCount > 0;
+                if (hasChunks) onSelect(doc);
+              }}
+              title={
+                stage === "embedded" 
+                  ? "Click to open chat session" 
+                  : (["chunked", "embedding"].includes(stage) || doc.chunkCount > 0)
+                  ? "Click to view Knowledge Graph" 
+                  : ""
+              }
             >
               {doc.originalFileName || doc.title}
             </h4>

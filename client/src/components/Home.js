@@ -3,64 +3,40 @@ import { Link } from "react-router-dom";
 import API from "../api";
 
 const Home = () => {
-  const [notesCount, setNotesCount] = useState(12);
-  const [docsCount, setDocsCount] = useState(5);
-  const [sessionsCount, setSessionsCount] = useState(8);
-  const [quizzesCount, setQuizzesCount] = useState(6);
+  const [notesCount, setNotesCount] = useState(0);
+  const [docsCount, setDocsCount] = useState(0);
+  const [sessionsCount, setSessionsCount] = useState(0);
+  const [quizzesCount, setQuizzesCount] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [fetchTrigger, setFetchTrigger] = useState(0);
 
   // Fetch real counts if logged in, fallback to beautiful defaults otherwise
   useEffect(() => {
     const fetchStats = async () => {
+      const token = localStorage.getItem("token");
+      const username = localStorage.getItem("username");
+      if (!token || !username) {
+        setNotesCount(0);
+        setDocsCount(0);
+        setSessionsCount(0);
+        setQuizzesCount(0);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
       try {
-        const token = localStorage.getItem("token");
-        const username = localStorage.getItem("username");
-        if (token && username) {
-          // Fetch notes
-          const notesRes = await API.get("/notes");
-          if (notesRes.data && Array.isArray(notesRes.data)) {
-            setNotesCount(notesRes.data.length);
-          }
-
-          // Fetch documents
-          const docsRes = await API.get("/documents");
-          if (docsRes.data && docsRes.data.success && Array.isArray(docsRes.data.documents)) {
-            const docs = docsRes.data.documents;
-            setDocsCount(docs.length);
-
-            // Fetch chat sessions count across all documents
-            let totalSessions = 0;
-            const sessionPromises = docs.map(async (doc) => {
-              try {
-                const sessionRes = await API.get(`/chat/sessions?documentId=${doc._id}`);
-                if (sessionRes.data && sessionRes.data.success && Array.isArray(sessionRes.data.sessions)) {
-                  return sessionRes.data.sessions.length;
-                }
-              } catch (e) {
-                // Ignore single doc failure
-              }
-              return 0;
-            });
-            const sessionCounts = await Promise.all(sessionPromises);
-            totalSessions = sessionCounts.reduce((acc, curr) => acc + curr, 0);
-            if (totalSessions > 0) {
-              setSessionsCount(totalSessions);
-            }
-          }
-
-          // Fetch leaderboard entries for quiz counts
-          const lbRes = await API.get("/leaderboard/getLeaderboard");
-          if (lbRes.data && Array.isArray(lbRes.data.leaderboard)) {
-            const userQuizzes = lbRes.data.leaderboard.filter(q => q.username === username);
-            if (userQuizzes.length > 0) {
-              setQuizzesCount(userQuizzes.length);
-            }
-          }
+        const res = await API.get("/dashboard/stats");
+        if (res.data) {
+          setNotesCount(res.data.notes || 0);
+          setDocsCount(res.data.documents || 0);
+          setSessionsCount(res.data.conversations || 0);
+          setQuizzesCount(res.data.quizzes || 0);
         }
       } catch (err) {
         console.error("Error fetching stats data for Home dashboard:", err);
       } finally {
-        // Trigger counter animations
+        setLoading(false);
         setFetchTrigger(prev => prev + 1);
       }
     };
@@ -114,7 +90,15 @@ const Home = () => {
     return "Good Evening";
   };
 
-  const displayName = localStorage.getItem("username") || "Vedant";
+  const storedUser = localStorage.getItem("user");
+  let user = null;
+  try {
+    user = storedUser ? JSON.parse(storedUser) : null;
+  } catch (e) {
+    console.error("Error parsing user from localStorage:", e);
+  }
+  const username = localStorage.getItem("username");
+  const displayName = user?.name || user?.username || username || null;
 
   // Spotlight mouse calculate helper
   const handleMouseMove = (e) => {
@@ -127,21 +111,34 @@ const Home = () => {
 
   return (
     <div className="relative overflow-hidden nh-aurora">
-      <div className="relative mx-auto max-w-[1760px] px-6 py-10 sm:py-16 md:py-20 select-none">
+      <div className="relative mx-auto max-w-[1760px] px-6 py-6 sm:py-10 md:py-12 select-none">
         
         {/* Welcome HUD Panel */}
-        <div className="nh-glass-panel border border-nh-border/30 p-8 sm:p-10 mb-12 shadow-nh-soft relative overflow-hidden">
+        <div className="nh-glass-panel border border-nh-border/30 p-6 sm:p-8 mb-8 shadow-nh-soft relative overflow-hidden">
           <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-40 animate-pulse" />
           
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-3">
+            <div className="space-y-2">
               <span className="nh-tag">System Ready</span>
-              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl text-nh-text leading-tight">
-                {getGreeting()}, <span className="text-nh-accent font-bold">{displayName}</span> 👋
-              </h1>
-              <p className="text-base text-nh-muted max-w-2xl leading-relaxed">
-                Ready to continue building your knowledge base? Explore notes, generate instant vector-grounded RAG quizzes, and deep-dive into your literature.
-              </p>
+              {displayName ? (
+                <>
+                  <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-nh-text leading-[1.1]">
+                    {getGreeting()}, <span className="text-nh-accent font-bold">{displayName}</span> 👋
+                  </h1>
+                  <p className="text-sm sm:text-base text-nh-muted max-w-2xl leading-relaxed">
+                    Ready to continue building your knowledge base? Explore notes, generate instant vector-grounded RAG quizzes, and deep-dive into your literature.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-nh-text leading-[1.1]">
+                    Welcome to NoteHive 👋
+                  </h1>
+                  <p className="text-sm sm:text-base text-nh-muted max-w-2xl leading-relaxed">
+                    Ready to explore your knowledge workspace?
+                  </p>
+                </>
+              )}
             </div>
             
             <div className="flex gap-3 shrink-0">
@@ -156,7 +153,7 @@ const Home = () => {
         </div>
 
         {/* 4 Statistics Cards Grid with Spotlight glows */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {/* Notes Card */}
           <div
             onMouseMove={handleMouseMove}
@@ -164,9 +161,13 @@ const Home = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-nh-muted">Notes Created</p>
-              <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
-                {animNotes}
-              </h3>
+              {loading ? (
+                <div className="h-10 w-16 bg-nh-border-strong/30 rounded nh-shimmer mt-3 animate-pulse"></div>
+              ) : (
+                <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
+                  {animNotes}
+                </h3>
+              )}
             </div>
             <p className="text-[11px] text-nh-muted mt-4 border-t border-nh-border/30 pt-3 select-none">
               Rich editorial concepts captured.
@@ -180,25 +181,33 @@ const Home = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-nh-muted">Knowledge Sources</p>
-              <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
-                {animDocs}
-              </h3>
+              {loading ? (
+                <div className="h-10 w-16 bg-nh-border-strong/30 rounded nh-shimmer mt-3 animate-pulse"></div>
+              ) : (
+                <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
+                  {animDocs}
+                </h3>
+              )}
             </div>
             <p className="text-[11px] text-nh-muted mt-4 border-t border-nh-border/30 pt-3 select-none">
               Parsed PDFs & reference libraries.
             </p>
           </div>
 
-          {/* AI Sessions Card */}
+          {/* AI Dialogues Card */}
           <div
             onMouseMove={handleMouseMove}
             className="nh-spotlight nh-card p-6 flex flex-col justify-between border border-nh-border/30 shadow-nh-soft rounded-nh transition-all duration-300 hover:scale-[1.01] hover:border-nh-accent/30"
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-nh-muted">AI Dialogues</p>
-              <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
-                {animSessions}
-              </h3>
+              {loading ? (
+                <div className="h-10 w-16 bg-nh-border-strong/30 rounded nh-shimmer mt-3 animate-pulse"></div>
+              ) : (
+                <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
+                  {animSessions}
+                </h3>
+              )}
             </div>
             <p className="text-[11px] text-nh-muted mt-4 border-t border-nh-border/30 pt-3 select-none">
               Streamed RAG grounding sessions.
@@ -212,9 +221,13 @@ const Home = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-nh-muted">Completed Quizzes</p>
-              <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
-                {animQuizzes}
-              </h3>
+              {loading ? (
+                <div className="h-10 w-16 bg-nh-border-strong/30 rounded nh-shimmer mt-3 animate-pulse"></div>
+              ) : (
+                <h3 className="font-display text-5xl font-bold text-nh-text mt-3 transition duration-300">
+                  {animQuizzes}
+                </h3>
+              )}
             </div>
             <p className="text-[11px] text-nh-muted mt-4 border-t border-nh-border/30 pt-3 select-none">
               Double-attempt trivia benchmarks.

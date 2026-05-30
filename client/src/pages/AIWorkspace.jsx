@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Navigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  FaBrain, 
-  FaCheckCircle, 
+import {
+  FaBrain,
+  FaCheckCircle,
   FaExclamationCircle,
   FaUser,
   FaAlignLeft,
@@ -22,13 +22,13 @@ import {
 import UploadCard from "../components/ai/UploadCard";
 import DocumentCard from "../components/ai/DocumentCard";
 import API from "../api";
-import { 
-  getDocuments, 
-  generateChunks, 
-  generateEmbeddings, 
-  createChatSession, 
-  getChatSessions, 
-  getSessionMessages, 
+import {
+  getDocuments,
+  generateChunks,
+  generateEmbeddings,
+  createChatSession,
+  getChatSessions,
+  getSessionMessages,
   streamSessionQuestion,
   deleteDocument
 } from "../services/aiWorkspaceService";
@@ -201,7 +201,7 @@ const AIWorkspace = () => {
 
   const [documents, setDocuments] = useState([]);
   const [selectedDoc, setSelectedDoc] = useState(null);
-  
+
   // RAG sessions and history
   const [chatSessions, setChatSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -286,7 +286,7 @@ const AIWorkspace = () => {
   const [activePdfPage, setActivePdfPage] = useState(1);
   const [activeChunkText, setActiveChunkText] = useState("");
   const [activeChunkIndex, setActiveChunkIndex] = useState(null);
-  
+
   const [loading, setLoading] = useState(true);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -298,6 +298,7 @@ const AIWorkspace = () => {
   const [thinkingStep, setThinkingStep] = useState(0);
 
   const messagesEndRef = useRef(null);
+  const queryInputRef = useRef(null);
 
   // Pulse sequence timer for active search grounding
   useEffect(() => {
@@ -331,7 +332,7 @@ const AIWorkspace = () => {
       const data = await getDocuments();
       if (data && data.success) {
         setDocuments(data.documents);
-        
+
         // Re-sync active document
         if (selectedDoc) {
           const updatedSelected = data.documents.find(d => d._id === selectedDoc._id);
@@ -380,15 +381,15 @@ const AIWorkspace = () => {
   // Perform heuristic semantic topic grouping on chunks depending on doc type
   const graphData = useMemo(() => {
     if (!docChunks || docChunks.length === 0) return {};
-    
+
     const name = (selectedDoc?.originalFileName || selectedDoc?.title || "").toLowerCase();
-    
+
     // Heuristics for classifications
     const isResume = name.includes("resume") || name.includes("cv") || name.includes("profile");
     const isPaper = name.includes("paper") || name.includes("research") || name.includes("thesis") || name.includes("journal");
-    
+
     let categories = {};
-    
+
     if (isResume) {
       categories = {
         "Skills & Expertise": [],
@@ -579,6 +580,21 @@ const AIWorkspace = () => {
   };
 
   const handleSelectDoc = (doc) => {
+    // Knowledge Graph only activates after chunk generation completes
+    const hasChunks = ["chunked", "embedding", "embedded"].includes(doc.processingStage) || doc.chunkCount > 0;
+    if (!hasChunks) {
+      showToast("info", "Please generate chunks first to activate this document.");
+      return;
+    }
+
+    if (selectedDoc?._id === doc._id) {
+      // Skip redundant resets if already selected, just focus query input
+      setTimeout(() => {
+        queryInputRef.current?.focus();
+      }, 150);
+      return;
+    }
+
     setSelectedDoc(doc);
     setActiveSession(null);
     setMessages([]);
@@ -592,9 +608,20 @@ const AIWorkspace = () => {
     setActivePdfPage(1);
     setActiveChunkText("");
     setActiveChunkIndex(null);
-    setActiveTab("chat");
-    fetchSessions(doc._id, true);
-    fetchChunksForGraph(doc._id);
+
+    const isReady = doc.processingStage === "embedded";
+    if (isReady) {
+      setActiveTab("chat");
+      fetchSessions(doc._id, true);
+      fetchChunksForGraph(doc._id);
+    } else {
+      setActiveTab("graph");
+      fetchChunksForGraph(doc._id);
+    }
+
+    setTimeout(() => {
+      queryInputRef.current?.focus();
+    }, 150);
   };
 
   // Delete document action handlers
@@ -646,7 +673,7 @@ const AIWorkspace = () => {
   const handleCreateSession = async (e) => {
     e.preventDefault();
     if (!selectedDoc) return;
-    
+
     const title = newSessionTitle.trim() || `Conversation ${chatSessions.length + 1}`;
     try {
       const response = await createChatSession(selectedDoc._id, title);
@@ -797,22 +824,20 @@ const AIWorkspace = () => {
           const isDone = thinkingStep > step.id;
           return (
             <div key={step.id} className="flex items-center gap-3 transition-all duration-300">
-              <span className={`h-5.5 w-5.5 rounded-full flex items-center justify-center text-[10px] border shrink-0 ${
-                isDone 
-                  ? "bg-nh-success/15 border-nh-success text-nh-success" 
-                  : isActive 
-                  ? "bg-nh-accent-soft border-nh-accent text-nh-accent animate-pulse" 
-                  : "bg-nh-surface-2 border-nh-border text-nh-muted opacity-50"
-              }`}>
+              <span className={`h-5.5 w-5.5 rounded-full flex items-center justify-center text-[10px] border shrink-0 ${isDone
+                  ? "bg-nh-success/15 border-nh-success text-nh-success"
+                  : isActive
+                    ? "bg-nh-accent-soft border-nh-accent text-nh-accent animate-pulse"
+                    : "bg-nh-surface-2 border-nh-border text-nh-muted opacity-50"
+                }`}>
                 {isDone ? "✓" : step.icon}
               </span>
-              <span className={`text-xs transition-colors duration-300 ${
-                isDone 
-                  ? "text-nh-muted line-through font-normal" 
-                  : isActive 
-                  ? "text-nh-accent font-bold" 
-                  : "text-nh-muted opacity-50"
-              }`}>
+              <span className={`text-xs transition-colors duration-300 ${isDone
+                  ? "text-nh-muted line-through font-normal"
+                  : isActive
+                    ? "text-nh-accent font-bold"
+                    : "text-nh-muted opacity-50"
+                }`}>
                 {step.text}
               </span>
             </div>
@@ -872,13 +897,12 @@ const AIWorkspace = () => {
       {/* Toast Notification HUD */}
       {toast.message && (
         <div
-          className={`fixed bottom-6 right-6 z-50 p-4 rounded-nh shadow-nh border max-w-sm flex items-start gap-3 backdrop-blur-md transition-all duration-300 transform translate-y-0 ${
-            toast.type === "success"
+          className={`fixed bottom-6 right-6 z-50 p-4 rounded-nh shadow-nh border max-w-sm flex items-start gap-3 backdrop-blur-md transition-all duration-300 transform translate-y-0 ${toast.type === "success"
               ? "bg-nh-surface/90 border-nh-success/40 text-nh-success shadow-[0_8px_30px_rgba(74,124,89,0.15)]"
               : toast.type === "error"
-              ? "bg-nh-surface/90 border-nh-danger/40 text-nh-danger shadow-[0_8px_30px_rgba(169,68,66,0.15)]"
-              : "bg-nh-surface/90 border-nh-accent/40 text-nh-accent shadow-[0_8px_30px_rgba(154,123,98,0.15)]"
-          }`}
+                ? "bg-nh-surface/90 border-nh-danger/40 text-nh-danger shadow-[0_8px_30px_rgba(169,68,66,0.15)]"
+                : "bg-nh-surface/90 border-nh-accent/40 text-nh-accent shadow-[0_8px_30px_rgba(154,123,98,0.15)]"
+            }`}
         >
           {toast.type === "success" ? (
             <FaCheckCircle className="shrink-0 mt-0.5 text-lg" />
@@ -916,7 +940,7 @@ const AIWorkspace = () => {
 
       {/* Outer Grid Layout (Collapse side documents bar completely on Focus or Zen Mode) */}
       <div className={`grid grid-cols-1 ${(focusMode || zenMode) ? "" : "lg:grid-cols-[minmax(320px,_30%)_1fr]"} gap-8 items-start`}>
-        
+
         {/* Left Column - Upload + Document List (Hidden inside Focus / Zen Mode) */}
         {!focusMode && !zenMode && (
           <div className="space-y-8 animate-fade-in">
@@ -945,13 +969,13 @@ const AIWorkspace = () => {
               ) : documents.length === 0 ? (
                 <div className="text-center py-12 px-6 rounded-nh border border-dashed border-nh-border bg-nh-surface-2/15 shadow-inner animate-fade-in relative overflow-hidden">
                   <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-40 animate-pulse" />
-                  
+
                   <FaRegQuestionCircle className="mx-auto text-5xl text-nh-accent animate-pulse mb-4" />
                   <h4 className="font-display text-xl text-nh-text font-bold mb-2">Initialize Workspace</h4>
                   <p className="text-xs text-nh-muted max-w-[280px] mx-auto leading-relaxed mb-6">
                     Upload your first document to start an AI-powered conversation.
                   </p>
-                  
+
                   <div className="space-y-4 text-left text-xs text-nh-primary-deep max-w-[250px] mx-auto border-t border-nh-border/50 pt-5 select-none font-semibold">
                     <div className="flex items-start gap-3">
                       <span className="h-5 w-5 shrink-0 rounded-full bg-nh-surface-2 border border-nh-border flex items-center justify-center font-bold text-[10px]">1</span>
@@ -1008,7 +1032,7 @@ const AIWorkspace = () => {
         <div className="w-full min-w-0">
           {selectedDoc ? (
             <div className="flex flex-col gap-6 animate-fade-in">
-              
+
               {/* Reading settings HUD Floating Control bar */}
               <div className="nh-card p-4 border border-nh-border/30 shadow-nh-soft">
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 select-none">
@@ -1019,37 +1043,51 @@ const AIWorkspace = () => {
                         <FaExchangeAlt className="text-[9px] opacity-75" />
                         <span>View Mode:</span>
                       </span>
-                      {["chat", "graph"].map((tb) => (
-                        <button
-                          key={tb}
-                          type="button"
-                          onClick={() => {
-                            if (tb === "graph" && docChunks.length === 0) {
-                              fetchChunksForGraph(selectedDoc._id);
+                      {["chat", "graph"].map((tb) => {
+                        const isChat = tb === "chat";
+                        const isEmbedded = selectedDoc && selectedDoc.processingStage === "embedded";
+                        const isDisabled = isChat && !isEmbedded;
+
+                        return (
+                          <button
+                            key={tb}
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => {
+                              if (tb === "graph" && docChunks.length === 0) {
+                                fetchChunksForGraph(selectedDoc._id);
+                              }
+                              setActiveTab(tb);
+                            }}
+                            className={`px-2.5 py-0.5 text-[10px] font-bold rounded capitalize transition-colors ${isDisabled
+                                ? "opacity-40 cursor-not-allowed text-nh-muted"
+                                : activeTab === tb
+                                  ? "bg-nh-accent text-white"
+                                  : "text-nh-muted hover:text-nh-text cursor-pointer"
+                              }`}
+                            title={
+                              isDisabled
+                                ? "Chat activates only after vector embeddings are computed"
+                                : tb === "graph"
+                                  ? "Structural Knowledge Graph View"
+                                  : "Conversational Chat View"
                             }
-                            setActiveTab(tb);
-                          }}
-                          className={`px-2.5 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${
-                            activeTab === tb
-                              ? "bg-nh-accent text-white"
-                              : "text-nh-muted hover:text-nh-text"
-                          }`}
-                          title={tb === "graph" ? "Structural Knowledge Graph View" : "Conversational Chat View"}
-                        >
-                          {tb}
-                        </button>
-                      ))}
+                          >
+                            {tb}
+                          </button>
+                        );
+                      })}
+
                     </div>
 
                     {/* Reading Mode Toggle */}
                     <button
                       type="button"
                       onClick={() => setReadingMode(!readingMode)}
-                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${
-                        readingMode 
-                          ? "bg-nh-accent-soft border-nh-accent text-nh-primary-deep" 
+                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${readingMode
+                          ? "bg-nh-accent-soft border-nh-accent text-nh-primary-deep"
                           : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                      }`}
+                        }`}
                       title="Toggle Reading Mode for larger sizes and spacious text line intervals"
                     >
                       <FaBookOpen className="text-xs" />
@@ -1064,11 +1102,10 @@ const AIWorkspace = () => {
                           key={sz}
                           type="button"
                           onClick={() => setReadingSize(sz)}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${
-                            readingSize === sz
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${readingSize === sz
                               ? "bg-nh-accent text-white"
                               : "text-nh-muted hover:text-nh-text"
-                          }`}
+                            }`}
                         >
                           {sz}
                         </button>
@@ -1083,11 +1120,10 @@ const AIWorkspace = () => {
                           key={ds}
                           type="button"
                           onClick={() => setDensity(ds)}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${
-                            density === ds
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${density === ds
                               ? "bg-nh-accent text-white"
                               : "text-nh-muted hover:text-nh-text"
-                          }`}
+                            }`}
                         >
                           {ds}
                         </button>
@@ -1105,11 +1141,10 @@ const AIWorkspace = () => {
                             key={lay}
                             type="button"
                             onClick={() => setLayoutMode(lay)}
-                            className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${
-                              layoutMode === lay
+                            className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${layoutMode === lay
                                 ? "bg-nh-accent text-white"
                                 : "text-nh-muted hover:text-nh-text"
-                            }`}
+                              }`}
                             title={`Resize columns sidebar ratio: ${lay}`}
                           >
                             {lay}
@@ -1123,11 +1158,10 @@ const AIWorkspace = () => {
                       <button
                         type="button"
                         onClick={() => setFocusMode(!focusMode)}
-                        className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${
-                          focusMode 
-                            ? "bg-nh-primary text-white border-nh-primary" 
+                        className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${focusMode
+                            ? "bg-nh-primary text-white border-nh-primary"
                             : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                        }`}
+                          }`}
                         title="Toggle Focus Mode to maximize the conversation view and collapse document menus"
                       >
                         <FaSlidersH className="text-xs" />
@@ -1142,11 +1176,10 @@ const AIWorkspace = () => {
                         setFocusMode(false);
                         setZenMode(!zenMode);
                       }}
-                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${
-                        zenMode 
-                          ? "bg-nh-primary text-white border-nh-primary animate-pulse shadow-[0_0_12px_rgba(122,92,69,0.3)]" 
+                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${zenMode
+                          ? "bg-nh-primary text-white border-nh-primary animate-pulse shadow-[0_0_12px_rgba(122,92,69,0.3)]"
                           : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                      }`}
+                        }`}
                       title="Toggle Distraction-free Zen Reading Mode (Press ESC to exit)"
                     >
                       <FaBookOpen className="text-xs" />
@@ -1185,7 +1218,7 @@ const AIWorkspace = () => {
                       <svg viewBox="0 0 800 500" className="w-full h-full max-h-[460px]">
                         {/* Glowing orbit paths */}
                         <circle cx="400" cy="250" r="160" fill="none" stroke="var(--nh-border-strong)" strokeWidth="1" strokeDasharray="5 5" className="opacity-40" />
-                        
+
                         <defs>
                           <radialGradient id="root-glow" cx="50%" cy="50%" r="50%">
                             <stop offset="0%" stopColor="var(--nh-accent)" stopOpacity="0.25" />
@@ -1199,8 +1232,8 @@ const AIWorkspace = () => {
                           <circle cx="400" cy="250" r="42" fill="var(--nh-surface-2)" stroke="var(--nh-accent)" strokeWidth="2.5" className="shadow-md" />
                           <FaBrain className="text-nh-accent text-2xl" style={{ transform: "translate(388px, 238px)" }} />
                           <text x="400" y="315" textAnchor="middle" className="text-[10px] font-bold fill-nh-text uppercase tracking-wider select-none font-sans">
-                            {(selectedDoc.originalFileName || selectedDoc.title).length > 25 
-                              ? (selectedDoc.originalFileName || selectedDoc.title).slice(0, 22) + "..." 
+                            {(selectedDoc.originalFileName || selectedDoc.title).length > 25
+                              ? (selectedDoc.originalFileName || selectedDoc.title).slice(0, 22) + "..."
                               : (selectedDoc.originalFileName || selectedDoc.title)}
                           </text>
                         </g>
@@ -1215,8 +1248,8 @@ const AIWorkspace = () => {
                           const count = graphData[catName]?.length || 0;
 
                           return (
-                            <g 
-                              key={catName} 
+                            <g
+                              key={catName}
                               onClick={() => {
                                 setSelectedGraphCategory(catName);
                                 setSelectedGraphChunk(null);
@@ -1225,18 +1258,18 @@ const AIWorkspace = () => {
                             >
                               {/* Path line from center to Category */}
                               <line x1="400" y1="250" x2={cx} y2={cy} stroke={isSelected ? "var(--nh-accent)" : "var(--nh-border)"} strokeWidth={isSelected ? "2" : "1.2"} strokeDasharray={isSelected ? "none" : "4 3"} className="transition-all duration-300" />
-                              
+
                               {/* Category circle */}
-                              <circle 
-                                cx={cx} 
-                                cy={cy} 
-                                r="30" 
-                                fill={isSelected ? "var(--nh-accent-soft)" : "var(--nh-surface-2)"} 
-                                stroke={isSelected ? "var(--nh-accent)" : "var(--nh-border-strong)"} 
-                                strokeWidth={isSelected ? "2.5" : "1.5"} 
-                                className="transition-all duration-300 group-hover/node:scale-110 shadow-sm" 
+                              <circle
+                                cx={cx}
+                                cy={cy}
+                                r="30"
+                                fill={isSelected ? "var(--nh-accent-soft)" : "var(--nh-surface-2)"}
+                                stroke={isSelected ? "var(--nh-accent)" : "var(--nh-border-strong)"}
+                                strokeWidth={isSelected ? "2.5" : "1.5"}
+                                className="transition-all duration-300 group-hover/node:scale-110 shadow-sm"
                               />
-                              
+
                               <text x={cx} y={cy - 4} textAnchor="middle" className={`text-[10px] font-bold select-none transition-colors duration-300 ${isSelected ? "fill-nh-primary-deep" : "fill-nh-text"}`}>
                                 {catName.split(" ")[0]}
                               </text>
@@ -1283,11 +1316,10 @@ const AIWorkspace = () => {
                               <div
                                 key={chunk._id}
                                 onClick={() => setSelectedGraphChunk(chunk)}
-                                className={`p-3 rounded border transition-all duration-200 cursor-pointer flex items-center justify-between text-xs font-bold ${
-                                  isSelected 
-                                    ? "bg-nh-accent-soft/30 border-nh-accent text-nh-primary-deep shadow-sm" 
+                                className={`p-3 rounded border transition-all duration-200 cursor-pointer flex items-center justify-between text-xs font-bold ${isSelected
+                                    ? "bg-nh-accent-soft/30 border-nh-accent text-nh-primary-deep shadow-sm"
                                     : "bg-nh-surface-2/65 hover:border-nh-accent/30 border-nh-border text-nh-text"
-                                }`}
+                                  }`}
                               >
                                 <span>Chunk {(chunk.chunkIndex ?? 0) + 1}</span>
                                 <span className="text-[9.5px] font-semibold text-nh-muted">Page {chunk.pageNumber || 1}</span>
@@ -1333,8 +1365,8 @@ const AIWorkspace = () => {
                                 type="button"
                                 onClick={() => {
                                   // Ask AI about concept
-                                  const excerpt = selectedGraphChunk.chunkText.length > 50 
-                                    ? selectedGraphChunk.chunkText.slice(0, 50) + "..." 
+                                  const excerpt = selectedGraphChunk.chunkText.length > 50
+                                    ? selectedGraphChunk.chunkText.slice(0, 50) + "..."
                                     : selectedGraphChunk.chunkText;
                                   const queryText = `Explain the concept of "${excerpt}" discussed on page ${selectedGraphChunk.pageNumber || 1} in more detail.`;
                                   setQuery(queryText);
@@ -1359,7 +1391,7 @@ const AIWorkspace = () => {
               ) : (
                 /* Core Active Grid layout containing Sessions, Chat, and PDF Viewer */
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start w-full">
-                  
+
                   {/* Chat Session Left Sidebar (Hidden completely in Focus or Zen Mode) */}
                   {!focusMode && !zenMode && (
                     <div className={`${sidebarColSpan} nh-card p-5 flex flex-col gap-4 min-h-[520px] transition-all duration-300 border border-nh-border/30 shadow-nh-soft bg-nh-surface/60 backdrop-blur-md`}>
@@ -1411,11 +1443,10 @@ const AIWorkspace = () => {
                                 key={session._id}
                                 onClick={() => handleSelectSession(session)}
                                 onMouseMove={handleMouseMove}
-                                className={`p-3 rounded-nh border cursor-pointer select-none transition-all duration-200 flex flex-col gap-1.5 nh-spotlight ${
-                                  isActive
+                                className={`p-3 rounded-nh border cursor-pointer select-none transition-all duration-200 flex flex-col gap-1.5 nh-spotlight ${isActive
                                     ? "bg-nh-accent-soft/30 border-nh-accent shadow-[0_2px_12px_rgba(154,123,98,0.12)] font-semibold text-nh-primary-deep"
                                     : "bg-nh-surface-2/65 hover:border-nh-accent/30"
-                                }`}
+                                  }`}
                               >
                                 <div className="flex items-center justify-between text-xs font-bold">
                                   <span className="truncate pr-1">{session.title}</span>
@@ -1436,7 +1467,7 @@ const AIWorkspace = () => {
 
                   {/* Chat Interaction Window */}
                   <div className={`${chatColSpan} flex flex-col gap-6 transition-all duration-300`}>
-                    
+
                     {activeSession ? (
                       <div className="flex flex-col gap-6 w-full">
                         {/* Chat Bubble Thread Panel */}
@@ -1465,15 +1496,15 @@ const AIWorkspace = () => {
                                     </p>
                                   </div>
                                   <div className="flex flex-col gap-2 pt-4 text-[11px] font-bold text-nh-primary-deep text-left max-w-sm mx-auto">
-                                    <button 
-                                      onClick={() => handleQuickPrompt("Summarize the key takeaways of this document.")} 
+                                    <button
+                                      onClick={() => handleQuickPrompt("Summarize the key takeaways of this document.")}
                                       className="w-full text-left p-3.5 rounded-nh border border-nh-border/50 bg-nh-surface-2/45 hover:bg-nh-accent-soft/20 hover:border-nh-accent/40 transition-all flex items-center gap-2 cursor-pointer shadow-sm font-bold"
                                     >
                                       <FaRegQuestionCircle className="text-nh-accent text-sm" />
                                       <span>Summarize key takeaways...</span>
                                     </button>
-                                    <button 
-                                      onClick={() => handleQuickPrompt("Are there any notable timelines, clauses, or liabilities?")} 
+                                    <button
+                                      onClick={() => handleQuickPrompt("Are there any notable timelines, clauses, or liabilities?")}
                                       className="w-full text-left p-3.5 rounded-nh border border-nh-border/50 bg-nh-surface-2/45 hover:bg-nh-accent-soft/20 hover:border-nh-accent/40 transition-all flex items-center gap-2 cursor-pointer shadow-sm font-bold"
                                     >
                                       <FaRegQuestionCircle className="text-nh-accent text-sm" />
@@ -1488,25 +1519,23 @@ const AIWorkspace = () => {
                                     return (
                                       <div
                                         key={index}
-                                        className={`flex items-end gap-3 max-w-[95%] group/bubble relative ${
-                                          isUser ? "ml-auto justify-end animate-fade-in" : "mr-auto justify-start animate-fade-in"
-                                        }`}
+                                        className={`flex items-end gap-3 max-w-[95%] group/bubble relative ${isUser ? "ml-auto justify-end animate-fade-in" : "mr-auto justify-start animate-fade-in"
+                                          }`}
                                       >
                                         <div
-                                          className={`px-5 py-3.5 rounded-nh border shadow-nh-soft relative ${
-                                            isUser
+                                          className={`px-5 py-3.5 rounded-nh border shadow-nh-soft relative ${isUser
                                               ? "bg-nh-surface-2 border-nh-border rounded-br-none"
                                               : "bg-nh-surface/85 border-nh-accent/30 rounded-bl-none shadow-nh-soft"
-                                          }`}
+                                            }`}
                                         >
                                           <p className="text-[10px] text-nh-muted font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 select-none">
                                             {isUser ? <FaUser className="text-[9px]" /> : <FaBrain className="text-[11px] text-nh-accent animate-pulse" />}
                                             <span>{isUser ? "You" : "NoteHive AI"}</span>
                                           </p>
-                                          
-                                          <MarkdownRenderer 
-                                            content={msg.content} 
-                                            onSourceClick={handleSourceHighlight} 
+
+                                          <MarkdownRenderer
+                                            content={msg.content}
+                                            onSourceClick={handleSourceHighlight}
                                             readingMode={readingMode}
                                             readingSize={readingSize}
                                             sources={msg.sources || currentSources}
@@ -1565,14 +1594,14 @@ const AIWorkspace = () => {
                                       <FaBrain className="text-[11px] animate-pulse" />
                                       <span>Gemini Grounding...</span>
                                     </p>
-                                    
+
                                     {searching ? (
                                       renderThinkingTimeline()
                                     ) : (
                                       <div className="after:content-['▋'] after:ml-0.5 after:animate-pulse after:text-nh-accent select-text">
-                                        <MarkdownRenderer 
-                                          content={streamingText} 
-                                          onSourceClick={handleSourceHighlight} 
+                                        <MarkdownRenderer
+                                          content={streamingText}
+                                          onSourceClick={handleSourceHighlight}
                                           readingMode={readingMode}
                                           readingSize={readingSize}
                                           sources={streamingSources}
@@ -1592,6 +1621,7 @@ const AIWorkspace = () => {
                         <div className="w-full max-w-[950px] mx-auto select-none">
                           <form onSubmit={handleSendMessage} className="flex gap-2 relative group select-none">
                             <input
+                              ref={queryInputRef}
                               type="text"
                               value={query}
                               onChange={(e) => setQuery(e.target.value)}
@@ -1603,9 +1633,8 @@ const AIWorkspace = () => {
                             <button
                               type="submit"
                               disabled={searching || isStreaming || loadingMessages || !query.trim()}
-                              className={`absolute right-2 top-1/2 -translate-y-1/2 nh-btn !p-2.5 shrink-0 rounded-nh-sm bg-gradient-to-r from-nh-primary to-nh-primary-deep shadow-sm transition-all duration-300 ${
-                                searching || isStreaming ? "opacity-50 cursor-not-allowed scale-95" : "hover:scale-105 active:scale-95"
-                              }`}
+                              className={`absolute right-2 top-1/2 -translate-y-1/2 nh-btn !p-2.5 shrink-0 rounded-nh-sm bg-gradient-to-r from-nh-primary to-nh-primary-deep shadow-sm transition-all duration-300 ${searching || isStreaming ? "opacity-50 cursor-not-allowed scale-95" : "hover:scale-105 active:scale-95"
+                                }`}
                             >
                               <FaPaperPlane className="text-xs text-white" />
                             </button>
@@ -1636,11 +1665,10 @@ const AIWorkspace = () => {
                                     key={index}
                                     id={`source-chunk-${index}`}
                                     onClick={() => handleSourceHighlight(index)}
-                                    className={`p-3.5 rounded-nh border transition-all duration-300 relative bg-nh-surface/50 cursor-pointer ${
-                                      isHighlighted
+                                    className={`p-3.5 rounded-nh border transition-all duration-300 relative bg-nh-surface/50 cursor-pointer ${isHighlighted
                                         ? "border-nh-accent bg-nh-accent-soft/10 ring-2 ring-nh-accent/35 shadow-md scale-[1.01]"
                                         : "hover:border-nh-accent/30 border-nh-border/50 hover:shadow-nh-soft"
-                                    }`}
+                                      }`}
                                   >
                                     <div className="flex items-center justify-between gap-3 mb-1.5 text-[9px]">
                                       <div className="flex items-center gap-1 font-semibold text-nh-muted uppercase tracking-wider">
@@ -1709,7 +1737,7 @@ const AIWorkspace = () => {
                             </p>
                           </div>
                         </div>
-                        
+
                         {/* Navigation Controls */}
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1755,11 +1783,10 @@ const AIWorkspace = () => {
                                   setActiveChunkText(src.chunkText || "");
                                   setActiveChunkIndex(src.chunkIndex);
                                 }}
-                                className={`px-3 py-1.5 rounded text-[10px] font-bold shrink-0 border transition-all cursor-pointer ${
-                                  isCurrent 
-                                    ? "bg-nh-accent text-white border-nh-accent shadow-sm" 
+                                className={`px-3 py-1.5 rounded text-[10px] font-bold shrink-0 border transition-all cursor-pointer ${isCurrent
+                                    ? "bg-nh-accent text-white border-nh-accent shadow-sm"
                                     : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                                }`}
+                                  }`}
                               >
                                 Source {sIdx + 1} (Page {src.pageNumber || 1})
                               </button>
@@ -1784,7 +1811,7 @@ const AIWorkspace = () => {
                           <div className="flex items-center justify-between text-[10px] select-none">
                             <span className="flex items-center gap-1 font-bold text-nh-accent uppercase tracking-wider">
                               <FaQuoteLeft className="text-[9px]" />
-                              <span>Active Citation Context (Chunk {(activeChunkIndex ?? 0) + 1 })</span>
+                              <span>Active Citation Context (Chunk {(activeChunkIndex ?? 0) + 1})</span>
                             </span>
                             <span className="text-[9px] bg-nh-accent-soft/45 px-2 py-0.5 rounded-full border border-nh-accent/30 text-nh-accent font-bold">
                               Page {activePdfPage}
