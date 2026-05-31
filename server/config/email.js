@@ -5,7 +5,9 @@ console.log("EMAIL_USER:", process.env.EMAIL_USER);
 console.log("EMAIL_PASS exists:", !!process.env.EMAIL_PASS);
 
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false, // true sirf port 465 ke saath use hota hai
 
   auth: {
     user: process.env.EMAIL_USER,
@@ -17,11 +19,12 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-transporter.verify((err) => {
+// Verify SMTP connection on startup
+transporter.verify((err, success) => {
   if (err) {
-    console.log("❌ Email server error:", err);
+    console.error("❌ SMTP VERIFY ERROR:", err);
   } else {
-    console.log("✅ Email server ready");
+    console.log("✅ SMTP READY:", success);
   }
 });
 

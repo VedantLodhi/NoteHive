@@ -7,28 +7,33 @@ const About = () => {
       <div className="about-header">
         <h1>About NoteHive</h1>
         <p>
-          A calm, editorial workspace for notes, quizzes, and personal study—built with clarity and longevity in mind.
+          An AI-powered knowledge workspace for document intelligence, semantic search, and grounded conversations.
         </p>
       </div>
       <div className="about-content">
         <p>
-          NoteHive brings together structured note-taking and lightweight practice tools so you can capture ideas, revisit
-          them with ease, and reinforce learning without visual noise.
+          NoteHive combines modern note-taking with AI-powered knowledge retrieval, allowing users to transform documents into searchable, interactive knowledge.
+          <br />
+          <br />
+          Upload PDFs and DOCX files, explore concepts through a visual Knowledge Graph, and interact with your documents using contextual AI conversations powered by Retrieval-Augmented Generation (RAG).
         </p>
 
         <div className="features">
           <h2>Highlights</h2>
           <ul>
-            <li>Minimal interface with generous typography and spacing</li>
-            <li>Light and dark appearances tuned for comfortable contrast</li>
-            <li>Responsive layouts from mobile to wide desktop</li>
-            <li>Notes, trivia, and profile in one cohesive experience</li>
+            <li>AI-powered document ingestion and processing</li>
+            <li>Semantic search with vector embeddings</li>
+            <li>Retrieval-Augmented Generation (RAG) pipeline</li>
+            <li>Interactive Knowledge Graph visualization</li>
+            <li>Real-time grounded document conversations</li>
+            <li>Secure authentication and personalized workspaces</li>
+            <li>Responsive experience across desktop and mobile</li>
+            <li>Notes, quizzes, AI workspace, and learning tools in one platform</li>
           </ul>
         </div>
 
         <p>
-          Crafted with <strong>React</strong> and a MERN stack, NoteHive focuses on readability, accessibility, and a
-          premium editorial feel inspired by modern productivity platforms.
+          Built with React, Node.js, Express.js, MongoDB, and Gemini AI, NoteHive is designed to help learners transform static documents into intelligent, searchable knowledge systems while maintaining a clean and distraction-free experience.
         </p>
       </div>
 
