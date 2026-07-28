@@ -298,6 +298,8 @@ const AIWorkspace = () => {
   const [thinkingStep, setThinkingStep] = useState(0);
 
   const messagesEndRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const activeRequestVersionRef = useRef(0);
   const queryInputRef = useRef(null);
 
   // Pulse sequence timer for active search grounding
@@ -706,7 +708,18 @@ const AIWorkspace = () => {
 
   const handleSendMessage = async (e) => {
     if (e) e.preventDefault();
-    if (!activeSession || !query.trim() || searching || isStreaming) return;
+    if (!activeSession || !query.trim()) return;
+
+    // Increment request version ID to ignore any stale out-of-order responses
+    const newVersion = activeRequestVersionRef.current + 1;
+    activeRequestVersionRef.current = newVersion;
+
+    // Abort the previous running request if any
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      console.log("Aborted previous request");
+    }
 
     const userQuestion = query;
     setQuery("");
@@ -720,22 +733,30 @@ const AIWorkspace = () => {
     // Push the user bubble immediately
     setMessages((prev) => [...prev, { role: "user", content: userQuestion }]);
 
+    // Create a new AbortController for request cancellation
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
       await streamSessionQuestion(
         activeSession._id,
         userQuestion,
         // onMetadata
         (sources, similarityScores) => {
+          if (newVersion !== activeRequestVersionRef.current) return;
           setStreamingSources(sources);
           setStreamingScores(similarityScores);
           setSearching(false);
         },
         // onToken
         (token) => {
+          if (newVersion !== activeRequestVersionRef.current) return;
           setStreamingText((prev) => prev + token);
         },
         // onDone
         async () => {
+          if (newVersion !== activeRequestVersionRef.current) return;
+          abortControllerRef.current = null;
           setIsStreaming(false);
           await fetchMessages(activeSession._id);
           setStreamingText("");
@@ -745,16 +766,29 @@ const AIWorkspace = () => {
         },
         // onError
         (err) => {
-          console.error(err);
+          if (err.name === "AbortError" || String(err).includes("AbortError")) {
+            console.log("Request was aborted, suppressing error toast");
+            return;
+          }
+          if (newVersion !== activeRequestVersionRef.current) return;
+          abortControllerRef.current = null;
           setIsStreaming(false);
           setSearching(false);
+          setQuery(userQuestion); // Restore user question so they don't lose it
           showToast("error", err.message || "Incremental streaming interrupted.");
-        }
+        },
+        controller.signal
       );
     } catch (err) {
-      console.error(err);
+      if (err.name === "AbortError" || String(err).includes("AbortError")) {
+        console.log("Request was aborted, suppressing error toast");
+        return;
+      }
+      if (newVersion !== activeRequestVersionRef.current) return;
+      abortControllerRef.current = null;
       setIsStreaming(false);
       setSearching(false);
+      setQuery(userQuestion); // Restore user question so they don't lose it
       showToast("error", "Failed to compile stream reader.");
     }
   };

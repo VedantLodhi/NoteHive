@@ -1,4 +1,5 @@
 const cosineSimilarity = require("compute-cosine-similarity");
+const env = require("../config/env");
 
 /**
  * Calculates cosine similarity between two vectors
@@ -21,7 +22,10 @@ const calculateSimilarity = (vecA, vecB) => {
  * @returns {Array<Object>} Sorted array of top matching chunks with metadata
  */
 
-const rankChunks = (queryEmbedding, embeddedChunks, threshold = 0.40, limit = 5) => {
+const rankChunks = (queryEmbedding, embeddedChunks, threshold, limit) => {
+  const finalThreshold = threshold !== undefined ? threshold : env.RAG_SIM_THRESHOLD;
+  const finalLimit = limit !== undefined ? limit : env.RAG_TOP_K;
+
   if (!queryEmbedding || queryEmbedding.length === 0) return [];
 
   console.log(
@@ -46,10 +50,10 @@ const rankChunks = (queryEmbedding, embeddedChunks, threshold = 0.40, limit = 5)
         pageNumber: chunk.metadata?.pageNumber,
       };
     })
-    .filter(result => result.score >= threshold)
+    .filter(result => result.score >= finalThreshold)
     .sort((a, b) => b.score - a.score);
 
-  return rankedChunks.slice(0, limit);
+  return rankedChunks.slice(0, finalLimit);
 };
 
 module.exports = {

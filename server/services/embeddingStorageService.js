@@ -1,4 +1,6 @@
 const Chunk = require("../models/chunkModel");
+const { computeEmbeddingFingerprint } = require("../utils/fingerprint");
+const env = require("../config/env");
 
 /**
  * Fetches chunks that need embeddings for a specific document
@@ -31,8 +33,19 @@ const updateChunksStatus = async (chunkIds, status) => {
  * @param {Array} chunksWithEmbeddings - Array of objects with _id and embedding array
  * @param {String} modelName - The model used for generation
  */
-const saveEmbeddings = async (chunksWithEmbeddings, modelName) => {
+const saveEmbeddings = async (chunksWithEmbeddings, modelName, providerName) => {
   if (!chunksWithEmbeddings || chunksWithEmbeddings.length === 0) return;
+
+  const fingerprint = computeEmbeddingFingerprint({
+    embeddingProvider: providerName || "Ollama",
+    embeddingModelId: modelName,
+    embeddingModelVersion: "v1",
+    embeddingDimension: chunksWithEmbeddings[0].embedding.length,
+    chunkSize: env.CHUNK_SIZE,
+    chunkOverlap: env.CHUNK_OVERLAP,
+    normalizationStrategy: env.NORMALIZATION_STRATEGY,
+    textPreprocessingVersion: env.TEXT_PREPROCESSING_VERSION
+  });
 
   const bulkOps = chunksWithEmbeddings.map((chunk) => ({
     updateOne: {
@@ -42,6 +55,9 @@ const saveEmbeddings = async (chunksWithEmbeddings, modelName) => {
           embedding: chunk.embedding,
           embeddingDimension: chunk.embedding.length,
           embeddingModel: modelName,
+          embeddingProvider: providerName || "Ollama",
+          embeddingModelVersion: "v1",
+          embeddingFingerprint: fingerprint,
           embeddingStatus: "completed",
           embeddingCreatedAt: new Date(),
         }

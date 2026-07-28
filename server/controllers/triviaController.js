@@ -116,6 +116,20 @@ No code blocks
       });
     }
 
+    // Log activity
+    try {
+      const { logActivity } = require("../utils/activityLogger");
+      await logActivity(
+        req.user?._id || req.user?.id,
+        "quiz_generated",
+        "AI Quiz Generated",
+        `Generated a quiz on "${topic}" with ${difficulty} difficulty.`,
+        { topic, difficulty, numQuestions }
+      );
+    } catch (err) {
+      console.error("Failed to log quiz activity:", err);
+    }
+
     res.json({
       quizzes: quizData,
     });

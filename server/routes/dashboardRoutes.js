@@ -84,4 +84,61 @@ router.get("/leaderboard/getLeaderboard", authenticate, async (req, res) => {
   }
 });
 
+const Activity = require("../models/activityModel");
+
+// ✅ Get user-specific recent activities (limit 20, newest first)
+router.get("/dashboard/activities", authenticate, async (req, res) => {
+  try {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ message: "User not authenticated." });
+    }
+
+    const activities = await Activity.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(20);
+
+    res.json({
+      success: true,
+      activities,
+    });
+  } catch (error) {
+    console.error("Error fetching dashboard activities:", error);
+    res.status(500).json({ message: "Failed to fetch activities", error: error.message });
+  }
+});
+
+// ✅ GET /api/ai/health - deployment health check diagnostics
+router.get("/ai/health", async (req, res) => {
+  const start = Date.now();
+  try {
+    const env = require("../config/env");
+    const ProviderFactory = require("../providers/ProviderFactory");
+    const activeProvider = ProviderFactory.getProvider();
+    
+    const availableModels = await activeProvider.getAvailableModels();
+    const latency = Date.now() - start;
+    
+    res.json({
+      ollamaStatus: "Running",
+      generationModel: env.OLLAMA_PRIMARY_MODEL || "gemma3:4b",
+      embeddingModel: env.OLLAMA_EMBEDDING_MODEL || "nomic-embed-text",
+      installedModels: availableModels,
+      connectionStatus: "Connected",
+      latency: latency
+    });
+  } catch (error) {
+    const env = require("../config/env");
+    res.status(500).json({
+      ollamaStatus: "Failed",
+      generationModel: env.OLLAMA_PRIMARY_MODEL || "gemma3:4b",
+      embeddingModel: env.OLLAMA_EMBEDDING_MODEL || "nomic-embed-text",
+      installedModels: [],
+      connectionStatus: "Disconnected",
+      latency: 0,
+      error: error.message
+    });
+  }
+});
+
 module.exports = router;

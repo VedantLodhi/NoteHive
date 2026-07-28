@@ -1,6 +1,61 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
+import {
+  FaStickyNote,
+  FaFileAlt,
+  FaBrain,
+  FaPuzzlePiece,
+} from "react-icons/fa";
+
+const formatRelativeTime = (dateString) => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHrs = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins} minute${diffMins === 1 ? "" : "s"} ago`;
+  if (diffHrs < 24) return `${diffHrs} hour${diffHrs === 1 ? "" : "s"} ago`;
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+};
+
+const getActivityIcon = (type) => {
+  switch (type) {
+    case "note_created":
+    case "note_updated":
+    case "note_deleted":
+      return <FaStickyNote size={10} />;
+    case "knowledge_source_added":
+      return <FaFileAlt size={10} />;
+    case "quiz_generated":
+      return <FaPuzzlePiece size={10} />;
+    case "chat_completed":
+      return <FaBrain size={10} />;
+    default:
+      return <FaFileAlt size={10} />;
+  }
+};
+
+const getActivityColorClass = (type) => {
+  switch (type) {
+    case "quiz_generated":
+      return "bg-nh-success text-white";
+    case "chat_completed":
+    case "note_created":
+    case "note_updated":
+    case "note_deleted":
+      return "bg-nh-primary text-white";
+    case "knowledge_source_added":
+      return "bg-nh-accent text-white";
+    default:
+      return "bg-nh-muted text-white";
+  }
+};
 
 const Home = () => {
   const [notesCount, setNotesCount] = useState(0);
@@ -9,6 +64,8 @@ const Home = () => {
   const [quizzesCount, setQuizzesCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [fetchTrigger, setFetchTrigger] = useState(0);
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
 
   // Fetch real counts if logged in, fallback to beautiful defaults otherwise
   useEffect(() => {
@@ -21,10 +78,13 @@ const Home = () => {
         setSessionsCount(0);
         setQuizzesCount(0);
         setLoading(false);
+        setActivities([]);
+        setActivitiesLoading(false);
         return;
       }
 
       setLoading(true);
+      setActivitiesLoading(true);
       try {
         const res = await API.get("/dashboard/stats");
         if (res.data) {
@@ -38,6 +98,17 @@ const Home = () => {
       } finally {
         setLoading(false);
         setFetchTrigger(prev => prev + 1);
+      }
+
+      try {
+        const resAct = await API.get("/dashboard/activities");
+        if (resAct.data && resAct.data.activities) {
+          setActivities(resAct.data.activities);
+        }
+      } catch (err) {
+        console.error("Error fetching activities for Home dashboard:", err);
+      } finally {
+        setActivitiesLoading(false);
       }
     };
 
@@ -303,58 +374,43 @@ const Home = () => {
             
             {/* Timeline Tree */}
             <div className="relative flex-1 pl-6 border-l-2 border-dashed border-nh-border-strong space-y-8 select-text">
-              {/* Event 1 */}
-              <div className="relative group/timeline">
-                {/* Glowing Bullet Circle */}
-                <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-nh-accent border-4 border-nh-bg group-hover/timeline:scale-110 transition-transform duration-300 flex items-center justify-center">
-                  <span className="h-1.5 w-1.5 rounded-full bg-nh-accent animate-ping absolute" />
+              {activitiesLoading ? (
+                <div className="text-center py-6 text-xs text-nh-muted animate-pulse">
+                  Loading activities...
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-nh-text">Document Ingested</p>
-                  <p className="text-xs text-nh-muted mt-1 leading-relaxed">
-                    Machine_Learning_Notes.pdf successfully parsed, chunked, and vectorized.
+              ) : activities.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 text-center select-none">
+                  <p className="text-sm font-bold text-nh-text">No recent activity yet.</p>
+                  <p className="text-xs text-nh-muted mt-2">
+                    Start by creating a note or uploading a document.
                   </p>
-                  <span className="text-[10px] font-bold text-nh-accent uppercase mt-1.5 inline-block">10 mins ago</span>
                 </div>
-              </div>
-
-              {/* Event 2 */}
-              <div className="relative group/timeline">
-                <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-nh-success border-4 border-nh-bg group-hover/timeline:scale-110 transition-transform duration-300 flex items-center justify-center">
-                  <span className="h-1.5 w-1.5 rounded-full bg-nh-success animate-ping absolute" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-nh-text">Quiz Mastered</p>
-                  <p className="text-xs text-nh-muted mt-1 leading-relaxed">
-                    Completed trivia quiz on <span className="font-bold">Neural Networks</span> with 92% accuracy level score.
-                  </p>
-                  <span className="text-[10px] font-bold text-nh-accent uppercase mt-1.5 inline-block">2 hours ago</span>
-                </div>
-              </div>
-
-              {/* Event 3 */}
-              <div className="relative group/timeline">
-                <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-nh-primary border-4 border-nh-bg group-hover/timeline:scale-110 transition-transform duration-300" />
-                <div>
-                  <p className="text-xs font-bold text-nh-text">Concept Captured</p>
-                  <p className="text-xs text-nh-muted mt-1 leading-relaxed">
-                    Created rich text concept note: <span className="italic">"Vector Search & RAG Core Architectures"</span>.
-                  </p>
-                  <span className="text-[10px] font-bold text-nh-accent uppercase mt-1.5 inline-block">Yesterday</span>
-                </div>
-              </div>
-
-              {/* Event 4 */}
-              <div className="relative group/timeline">
-                <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-nh-accent border-4 border-nh-bg group-hover/timeline:scale-110 transition-transform duration-300" />
-                <div>
-                  <p className="text-xs font-bold text-nh-text">AI Brain Synced</p>
-                  <p className="text-xs text-nh-muted mt-1 leading-relaxed">
-                    Conversed for 14 stateful dialogue turns inside LLM Hallucinations reference paper.
-                  </p>
-                  <span className="text-[10px] font-bold text-nh-accent uppercase mt-1.5 inline-block">3 days ago</span>
-                </div>
-              </div>
+              ) : (
+                activities.map((activity, index) => {
+                  const colorClass = getActivityColorClass(activity.type);
+                  const isNewest = index === 0;
+                  return (
+                    <div key={activity._id} className="relative group/timeline">
+                      {/* Glowing Bullet Circle */}
+                      <div className={`absolute -left-[33px] top-0.5 h-5 w-5 rounded-full border-2 border-nh-bg ${colorClass} group-hover/timeline:scale-110 transition-transform duration-300 flex items-center justify-center text-white`}>
+                        {getActivityIcon(activity.type)}
+                        {isNewest && (
+                          <span className={`h-1.5 w-1.5 rounded-full ${colorClass} animate-ping absolute`} />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-nh-text">{activity.title}</p>
+                        <p className="text-xs text-nh-muted mt-1 leading-relaxed">
+                          {activity.description}
+                        </p>
+                        <span className="text-[10px] font-bold text-nh-accent uppercase mt-1.5 inline-block">
+                          {formatRelativeTime(activity.createdAt)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
             
             <div className="mt-8 border-t border-nh-border/30 pt-4 text-center">

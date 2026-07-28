@@ -34,9 +34,14 @@ const CPTrivia = () => {
   const fetchTriviaData = async () => {
     setLoading(true);
     try {
+      const token = localStorage.getItem("token");
+      const headers = { "Content-Type": "application/json" };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
       const response = await fetch(apiUrl("/api/generateTrivia"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ topic, difficulty, numQuestions }),
       });
 

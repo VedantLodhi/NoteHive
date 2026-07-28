@@ -83,7 +83,8 @@ export const streamSessionQuestion = async (
   onMetadata,
   onToken,
   onDone,
-  onError
+  onError,
+  signal
 ) => {
   try {
     const token = localStorage.getItem("token");
@@ -98,6 +99,7 @@ export const streamSessionQuestion = async (
         "Authorization": token ? `Bearer ${token}` : "",
       },
       body: JSON.stringify({ question }),
+      signal,
     });
 
     if (!response.ok) {
@@ -111,6 +113,9 @@ export const streamSessionQuestion = async (
 
     const processStream = async () => {
       while (true) {
+        if (signal && signal.aborted) {
+          throw new DOMException("The user aborted a request.", "AbortError");
+        }
         const { value, done } = await reader.read();
         if (done) break;
 
@@ -120,6 +125,9 @@ export const streamSessionQuestion = async (
         buffer = lines.pop();
 
         for (const line of lines) {
+          if (signal && signal.aborted) {
+            throw new DOMException("The user aborted a request.", "AbortError");
+          }
           const cleanLine = line.trim();
           if (!cleanLine.startsWith("data:")) continue;
 

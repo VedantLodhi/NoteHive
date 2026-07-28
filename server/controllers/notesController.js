@@ -24,6 +24,14 @@ const createNote = async (req, res) => {
     });
 
     await newNote.save();
+    const { logActivity } = require("../utils/activityLogger");
+    await logActivity(
+      req.user._id,
+      "note_created",
+      "Note Created",
+      `Created concept note "${newNote.title}".`,
+      { noteId: newNote._id }
+    );
     res.status(201).json({ message: "Note created successfully!", note: newNote });
   } catch (error) {
     console.error("Error creating note:", error);
@@ -67,6 +75,14 @@ const editNote = async (req, res) => {
     note.content = DOMPurify.sanitize(req.body.content || note.content);
 
     await note.save();
+    const { logActivity } = require("../utils/activityLogger");
+    await logActivity(
+      req.user._id,
+      "note_updated",
+      "Note Updated",
+      `Updated concept note "${note.title}".`,
+      { noteId: note._id }
+    );
     res.json({ message: "Note updated successfully", note });
   } catch (error) {
     console.error("Error editing note:", error);
@@ -88,7 +104,16 @@ const deleteNote = async (req, res) => {
       return res.status(403).json({ message: "Not authorized to delete this note" });
     }
 
+    const noteTitle = note.title;
     await note.deleteOne();
+    const { logActivity } = require("../utils/activityLogger");
+    await logActivity(
+      req.user._id,
+      "note_deleted",
+      "Note Deleted",
+      `Deleted concept note "${noteTitle}".`,
+      { noteId: req.params.id }
+    );
     res.json({ message: "Note deleted successfully" });
   } catch (error) {
     console.error("Error deleting note:", error);

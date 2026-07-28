@@ -67,6 +67,25 @@ const saveMessage = async (sessionId, role, content, sources = [], similaritySco
     lastMessage: content.slice(0, 100),
   });
 
+  if (role === "assistant") {
+    try {
+      const ChatSessionModel = require("../models/chatSessionModel");
+      const session = await ChatSessionModel.findById(sessionId);
+      if (session) {
+        const { logActivity } = require("../utils/activityLogger");
+        await logActivity(
+          session.userId,
+          "chat_completed",
+          "AI Chat Completed",
+          `Completed conversational dialogue turn in session "${session.title}".`,
+          { sessionId, documentId: session.documentId }
+        );
+      }
+    } catch (err) {
+      console.error("Failed to log chat activity in saveMessage:", err);
+    }
+  }
+
   return message;
 };
 

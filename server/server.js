@@ -5,14 +5,122 @@ if (typeof dns.setDefaultResultOrder === "function") {
   dns.setDefaultResultOrder("ipv4first");
 }
 
-const express = require("express");
 const dotenv = require("dotenv");
+dotenv.config({ override: true });
+
+const express = require("express");
 const cors = require("cors");
 const { connectDB } = require("./config/db");
 const env = require("./config/env");
 const errorMiddleware = require("./middlewares/errorMiddleware");
 
-// dotenv is already configured inside env.js, but keeping dotenv.config() here doesn't hurt.
+// Self-invoking startup validation block
+(async () => {
+  try {
+    const ProviderFactory = require("./providers/ProviderFactory");
+    const provider = ProviderFactory.getProvider();
+    
+    if (!provider) {
+      throw new Error("Active provider could not be resolved from ProviderFactory.");
+    }
+
+    const providerClassName = provider.constructor.name;
+    const providerName = provider.getProviderName();
+
+    // Verify Ollama server and models
+    const response = await fetch(`${env.OLLAMA_BASE_URL}/api/tags`);
+    if (!response.ok) {
+      throw new Error(`Failed to communicate with Ollama server. Status: ${response.status}`);
+    }
+    const data = await response.json();
+    const installedModels = (data.models || []).map(m => m.name);
+    
+    // Verify generation model
+    const primaryModel = env.OLLAMA_PRIMARY_MODEL;
+    const modelExists = installedModels.some(m => m === primaryModel || m.split(":")[0] === primaryModel || primaryModel.split(":")[0] === m);
+    if (!modelExists) {
+      console.error(`\nProvider: Ollama\n\nConfigured Model:\n${primaryModel}\n\nInstalled Models:\n${installedModels.join(", ") || "None"}\n\nStartup aborted.\n\nGeneration model "${primaryModel}" is not installed.\n\nRun:\n\nollama pull ${primaryModel}\n`);
+      process.exit(1);
+    }
+
+    // Verify embedding model
+    const EmbeddingProviderFactory = require("./providers/EmbeddingProviderFactory");
+    const embeddingProviderInstance = EmbeddingProviderFactory.getProvider();
+    if (!embeddingProviderInstance) {
+      throw new Error("Active embedding provider could not be resolved.");
+    }
+    
+    const embedModel = env.OLLAMA_EMBEDDING_MODEL;
+    const embedModelExists = installedModels.some(m => m === embedModel || m.split(":")[0] === embedModel || embedModel.split(":")[0] === m);
+    if (!embedModelExists) {
+      console.error(`\nEmbedding Provider: Ollama\n\nConfigured Model:\n${embedModel}\n\nInstalled Models:\n${installedModels.join(", ") || "None"}\n\nStartup aborted.\n\nEmbedding model "${embedModel}" is not installed.\n\nRun:\n\nollama pull ${embedModel}\n`);
+      process.exit(1);
+    }
+
+    const mongoose = require("mongoose");
+    if (mongoose.connection.readyState === 0) {
+      await connectDB();
+    }
+
+    // Initialize re-indexing manager, sync configurations & get stats
+    const reindexManager = require("./services/reindexManager");
+    await reindexManager.syncWorkspaceConfiguration();
+    const stats = await reindexManager.getStatistics();
+
+    let compatibilityStatus = "COMPATIBLE";
+    if (stats.outdatedDocuments > 0) {
+      if (stats.compatibleDocuments > 0) {
+        compatibilityStatus = "PARTIALLY COMPATIBLE";
+      } else {
+        compatibilityStatus = "INCOMPATIBLE";
+        process.env.EMBEDDING_INCOMPATIBLE = "true";
+      }
+    }
+
+    // Print improved startup diagnostics (development only)
+    if (process.env.NODE_ENV !== "production") {
+      console.log("\n====================================");
+      console.log("AI Gateway Configuration");
+      console.log("====================================");
+      console.log(`Selected Provider:\n${providerName}\n`);
+      console.log(`Selected Model:\n${env.ACTIVE_PRIMARY_MODEL}\n`);
+      console.log(`Loaded Provider Class:\n${providerClassName}\n`);
+      console.log(`Timeout:\n${env.LLM_TIMEOUT_MS} ms\n`);
+      console.log(`Retries:\n${env.LLM_MAX_RETRIES}\n`);
+      console.log(`Backoff:\n${env.LLM_BACKOFF_DELAYS.join(",")}\n`);
+      console.log(`Similarity Threshold:\n${env.RAG_SIM_THRESHOLD.toFixed(2)}\n`);
+      console.log(`Top K:\n${env.RAG_TOP_K}\n`);
+      console.log("Configuration Status:\nVALID");
+      console.log("====================================\n");
+
+      console.log("====================================");
+      console.log("Workspace Configuration");
+      console.log("====================================");
+      console.log(`Embedding Provider:\n${stats.provider}\n`);
+      console.log(`Embedding Model:\n${stats.model}\n`);
+      console.log(`Embedding Dimension:\n${stats.dimension}\n`);
+      console.log(`Chunk Size:\n${env.CHUNK_SIZE}\n`);
+      console.log(`Chunk Overlap:\n${env.CHUNK_OVERLAP}\n`);
+      console.log(`Workspace Fingerprint:\n${stats.workspaceFingerprint}\n`);
+      console.log(`Indexed Documents:\n${stats.totalDocuments}\n`);
+      console.log(`Compatible:\n${stats.compatibleDocuments}\n`);
+      console.log(`Needs Re-index:\n${stats.outdatedDocuments}\n`);
+      console.log(`Pending Jobs:\n${stats.pendingJobs}\n`);
+      console.log(`Running Jobs:\n${stats.runningJobs}\n`);
+      console.log(`Completed Jobs:\n${stats.completedJobs}\n`);
+      console.log(`Status:\n${compatibilityStatus}\n`);
+      console.log("====================================\n");
+    }
+  } catch (error) {
+    console.error("\n----------------------------------------");
+    console.error("AI Gateway Startup Validation Failed");
+    console.error("----------------------------------------");
+    console.error(error.message);
+    console.error("----------------------------------------\n");
+    process.exit(1);
+  }
+})();
+
 const app = express();
 
 // ✅ TEMP CORS FIX (allow all origins)

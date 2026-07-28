@@ -247,9 +247,14 @@ const generateDocumentEmbeddings = asyncHandler(async (req, res) => {
     const chunkIds = pendingChunks.map(c => c._id);
     await embeddingStorageService.updateChunksStatus(chunkIds, "processing");
 
-    // 5. Generate embeddings in batches via Gemini
+    // 5. Generate embeddings in batches via active provider
     const chunkTexts = pendingChunks.map(c => c.chunkText);
-    const modelName = "text-embedding-004";
+    const EmbeddingProviderFactory = require("../providers/EmbeddingProviderFactory");
+    const activeEmbeddingProvider = EmbeddingProviderFactory.getProvider();
+    const modelInfo = await activeEmbeddingProvider.getModelInfo();
+    const modelName = modelInfo.model;
+    const providerName = modelInfo.provider;
+
     const embeddingsArray = await embeddingService.generateEmbeddings(chunkTexts, modelName);
 
     // Prepare chunks for saving
@@ -259,12 +264,22 @@ const generateDocumentEmbeddings = asyncHandler(async (req, res) => {
     }));
 
     // 6. Save vectors
-    await embeddingStorageService.saveEmbeddings(chunksWithEmbeddings, modelName);
+    await embeddingStorageService.saveEmbeddings(chunksWithEmbeddings, modelName, providerName);
 
     // 7. Update document status
     document.status = "processed";
     document.processingStage = "embedded";
     await document.save();
+
+    // Log the unified event "Knowledge Source Added"
+    const { logActivity } = require("../utils/activityLogger");
+    await logActivity(
+      userId,
+      "knowledge_source_added",
+      "Knowledge Source Added",
+      `Successfully uploaded, parsed, chunked and vectorized ${document.originalFileName || document.title}`,
+      { documentId }
+    );
 
     res.json({
       success: true,
@@ -358,6 +373,16 @@ const askDocumentQuestion = asyncHandler(async (req, res) => {
   try {
     // 2. Perform RAG flow via ragService
     const result = await ragService.answerDocumentQuestion(documentId, question);
+
+    // Log stateless chat completed
+    const { logActivity } = require("../utils/activityLogger");
+    await logActivity(
+      userId,
+      "chat_completed",
+      "AI Chat Completed",
+      `Completed grounded question answer for document "${document.title}".`,
+      { documentId }
+    );
 
     res.json({
       success: true,

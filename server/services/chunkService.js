@@ -8,13 +8,15 @@
  * @param {Number} overlap - Number of overlapping words between chunks
  * @returns {Array} Array of chunk objects ready for DB insertion
  */
+const env = require("../config/env");
+
 const generateChunks = (
   extractedText,
   documentId,
   userId,
   sourceDocument,
-  chunkSize = 500,
-  overlap = 100
+  chunkSize = env.CHUNK_SIZE || 500,
+  overlap = env.CHUNK_OVERLAP || 100
 ) => {
   if (!extractedText || typeof extractedText !== "string") {
     return [];

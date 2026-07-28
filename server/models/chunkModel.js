@@ -61,6 +61,18 @@ const chunkSchema = new mongoose.Schema(
       type: String,
       default: "text-embedding-004",
     },
+    embeddingProvider: {
+      type: String,
+      default: "Ollama",
+    },
+    embeddingModelVersion: {
+      type: String,
+      default: "v1",
+    },
+    embeddingFingerprint: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true }
 );
