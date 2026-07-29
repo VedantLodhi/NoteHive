@@ -92,18 +92,18 @@ const UploadCard = ({ onUploadSuccess }) => {
   };
 
   const getFileIcon = () => {
-    if (!file) return <FaCloudUploadAlt className="mx-auto text-5xl text-nh-accent mb-4 transition-transform group-hover:scale-110" />;
+    if (!file) return <FaCloudUploadAlt className="mx-auto text-3xl text-nh-accent mb-2 transition-transform group-hover:scale-110" />;
     const ext = file.name.split(".").pop().toLowerCase();
-    if (ext === "pdf") return <FaFilePdf className="mx-auto text-5xl text-nh-danger mb-4 animate-bounce" />;
-    return <FaFileWord className="mx-auto text-5xl text-nh-primary mb-4 animate-bounce" />;
+    if (ext === "pdf") return <FaFilePdf className="mx-auto text-3xl text-nh-danger mb-2 animate-bounce" />;
+    return <FaFileWord className="mx-auto text-3xl text-nh-primary mb-2 animate-bounce" />;
   };
 
   return (
-    <div className="nh-card p-8 md:p-10 flex flex-col justify-between border border-nh-border/30 shadow-nh-soft">
+    <div className="nh-card p-5 flex flex-col justify-between border border-nh-border/30 shadow-nh-soft select-none">
       <div>
-        <h3 className="font-display text-2xl text-nh-text mb-2">Ingest Document</h3>
-        <p className="text-sm text-nh-muted mb-6">
-          Upload a PDF or DOCX research paper, article, or lecture note to parse and store it in NoteHive's AI search pipeline.
+        <h3 className="font-display text-lg text-nh-text mb-1 font-bold">Ingest Document</h3>
+        <p className="text-xs text-nh-muted mb-4 leading-normal">
+          Upload a PDF or DOCX source document to index it in NoteHive's AI search pipeline.
         </p>
 
         {/* Dropzone Area */}
@@ -111,12 +111,12 @@ const UploadCard = ({ onUploadSuccess }) => {
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`group border-2 border-dashed rounded-nh p-14 text-center cursor-pointer transition-all duration-300 ${
+          className={`group border border-dashed rounded-nh p-6 text-center cursor-pointer transition-all duration-300 ${
             uploading ? "pointer-events-none opacity-60" : ""
           } ${
             file
-              ? "border-nh-accent bg-nh-accent-soft/35 shadow-[0_0_20px_rgba(212,184,150,0.2)]"
-              : "border-nh-border/80 hover:border-nh-accent hover:bg-nh-accent-soft/10 hover:shadow-[0_0_15px_rgba(212,184,150,0.1)]"
+              ? "border-nh-accent bg-nh-accent-soft/20 shadow-sm"
+              : "border-nh-border/60 hover:border-nh-accent hover:bg-nh-accent-soft/5"
           }`}
         >
           <input
@@ -130,21 +130,21 @@ const UploadCard = ({ onUploadSuccess }) => {
           {getFileIcon()}
 
           {file ? (
-            <div className="space-y-2">
-              <p className="font-bold text-nh-text truncate max-w-sm mx-auto text-base">
+            <div className="space-y-1">
+              <p className="font-bold text-nh-text truncate max-w-[200px] mx-auto text-xs">
                 {file.name}
               </p>
-              <p className="text-xs font-semibold text-nh-accent">
+              <p className="text-[10px] font-bold text-nh-accent">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="font-bold text-nh-text text-base md:text-lg">
-                Drag and drop your file here, or <span className="text-nh-accent underline group-hover:text-nh-primary-deep transition-colors">browse</span>
+            <div className="space-y-1">
+              <p className="font-semibold text-nh-text text-xs">
+                Drag & drop document here, or <span className="text-nh-accent underline group-hover:text-nh-primary-deep transition-colors">browse</span>
               </p>
-              <p className="text-xs font-semibold text-nh-muted">
-                Supports PDF, DOC, DOCX up to 10MB
+              <p className="text-[9px] text-nh-muted font-medium">
+                PDF, DOC, DOCX up to 10MB
               </p>
             </div>
           )}

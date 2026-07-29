@@ -22,7 +22,7 @@ const SearchPanel = ({ activeDoc, onSearch, searching }) => {
       <div className="flex flex-col gap-2 mb-6">
         <h3 className="font-display text-2xl text-nh-text">AI Semantic Search</h3>
         <p className="text-sm text-nh-muted">
-          Query the parsed vector index of your document. Our system will extract the most semantically relevant sections using Gemini AI embeddings.
+          Query the parsed vector index of your document. Our system will extract the most semantically relevant sections using Ollama AI embeddings.
         </p>
         <div className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-nh-accent px-3 py-1.5 rounded-full bg-nh-accent-soft/30 border border-nh-accent/20 w-fit">
           <span className="h-2 w-2 bg-nh-success rounded-full animate-ping" />

@@ -31,12 +31,14 @@ const uploadDocument = asyncHandler(async (req, res) => {
     throw new Error("User not authenticated or userId not provided");
   }
 
-  // 1. Extract text and metadata
+  // 1. Extract text and metadata with parsing latency tracking
+  const parsingStart = performance.now();
   const { extractedText, pageCount } = await extractTextFromFile(req.file);
+  const parsingTime = performance.now() - parsingStart;
 
   const fileUrl = `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`;
 
-  // 2. Prepare document data
+  // 2. Prepare document data (initial state is processing/parsing)
   const docData = {
     title: req.file.originalname,
     originalFileName: req.file.originalname,
@@ -45,12 +47,110 @@ const uploadDocument = asyncHandler(async (req, res) => {
     extractedText,
     pageCount,
     userId,
-    status: "processed", // Since text is extracted synchronously for now
-    processingStage: "text_extracted",
+    status: "processing",
+    processingStage: "parsing",
   };
 
-  // 3. Save to database
+  // 3. Save initial metadata to database
   const savedDocument = await documentService.createDocument(docData);
+
+  // 4. Trigger background automated ingestion pipeline
+  (async () => {
+    const documentId = savedDocument._id;
+    try {
+      console.log(`[INGESTION] Automatically starting chunking for document ${documentId}`);
+      savedDocument.processingStage = "chunking";
+      await savedDocument.save();
+
+      const chunkingStart = performance.now();
+      const chunks = chunkService.generateChunks(
+        extractedText,
+        documentId,
+        userId,
+        savedDocument.originalFileName
+      );
+      await chunkStorageService.bulkInsertChunks(chunks);
+      const chunkingTime = performance.now() - chunkingStart;
+
+      savedDocument.chunkCount = chunks.length;
+      savedDocument.processingStage = "embedding";
+      await savedDocument.save();
+
+      console.log(`[INGESTION] Automatically starting embedding for document ${documentId}`);
+      const embeddingStart = performance.now();
+      const pendingChunks = await embeddingStorageService.getPendingChunks(documentId);
+      const chunkIds = pendingChunks.map(c => c._id);
+      await embeddingStorageService.updateChunksStatus(chunkIds, "processing");
+
+      const chunkTexts = pendingChunks.map(c => c.chunkText);
+      const EmbeddingProviderFactory = require("../providers/EmbeddingProviderFactory");
+      const activeEmbeddingProvider = EmbeddingProviderFactory.getProvider();
+      const modelInfo = await activeEmbeddingProvider.getModelInfo();
+      const modelName = modelInfo.model;
+      const providerName = modelInfo.provider;
+
+      const embeddingsArray = await embeddingService.generateEmbeddings(chunkTexts, modelName);
+
+      const chunksWithEmbeddings = pendingChunks.map((chunk, index) => ({
+        _id: chunk._id,
+        embedding: embeddingsArray[index],
+      }));
+      const embeddingTime = performance.now() - embeddingStart;
+
+      savedDocument.processingStage = "indexing";
+      await savedDocument.save();
+
+      console.log(`[INGESTION] Automatically starting indexing for document ${documentId}`);
+      const indexingStart = performance.now();
+      await embeddingStorageService.saveEmbeddings(chunksWithEmbeddings, modelName, providerName);
+      const indexingTime = performance.now() - indexingStart;
+
+      savedDocument.status = "processed";
+      savedDocument.processingStage = "embedded";
+      await savedDocument.save();
+
+      console.log(`[INGESTION] Automated ingestion successfully completed for document ${documentId}`);
+      const { logActivity } = require("../utils/activityLogger");
+      await logActivity(
+        userId,
+        "knowledge_source_added",
+        "Knowledge Source Added",
+        `Successfully uploaded, parsed, chunked and vectorized ${savedDocument.originalFileName || savedDocument.title}`,
+        { documentId }
+      );
+
+      // Print structured latency logs for ingestion
+      console.log("\n====================================");
+      console.log("AUTOMATED INGESTION LATENCY REPORT");
+      console.log("====================================");
+      console.log(`Document ID: ${documentId}`);
+      console.log(`File Name: ${savedDocument.originalFileName}`);
+      console.log(`Chunks Created: ${chunks.length}`);
+      console.log(`Parsing Time: ${parsingTime.toFixed(2)} ms`);
+      console.log(`Chunking Time: ${chunkingTime.toFixed(2)} ms`);
+      console.log(`Embedding Time: ${embeddingTime.toFixed(2)} ms`);
+      console.log(`Indexing Time: ${indexingTime.toFixed(2)} ms`);
+      console.log(`Total Ingestion Time: ${(parsingTime + chunkingTime + embeddingTime + indexingTime).toFixed(2)} ms`);
+      console.log("====================================\n");
+
+    } catch (err) {
+      console.error(`[AUTOMATED-INGESTION-ERROR] Failed for document ${documentId}:`, err);
+      savedDocument.status = "failed";
+      savedDocument.processingStage = "failed";
+      savedDocument.errorMessage = err.message;
+      await savedDocument.save();
+
+      try {
+        const pendingChunks = await embeddingStorageService.getPendingChunks(documentId);
+        const chunkIds = pendingChunks.map(c => c._id);
+        if (chunkIds.length > 0) {
+          await embeddingStorageService.updateChunksStatus(chunkIds, "failed");
+        }
+      } catch (cleanupErr) {
+        console.error(`[AUTOMATED-INGESTION-ERROR] Failed to clean up chunks on failure:`, cleanupErr);
+      }
+    }
+  })();
 
   res.status(201).json({
     success: true,

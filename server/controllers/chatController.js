@@ -145,25 +145,41 @@ const askSessionQuestion = asyncHandler(async (req, res) => {
  */
 const streamSessionQuestion = asyncHandler(async (req, res) => {
   const userId = req.user?._id || req.user?.id;
+  const sessionId = req.params.id;
+  const { question } = req.body;
+
+  console.log("[BE-CONTROLLER] Incoming streamSessionQuestion request:", {
+    userId,
+    sessionId,
+    questionLength: question?.length
+  });
+
   if (!userId) {
+    console.warn("[BE-CONTROLLER] Stream request rejected: User not authenticated");
     res.status(401);
     throw new Error("User not authenticated");
   }
 
-  const sessionId = req.params.id;
-  const { question } = req.body;
-
   if (!question || typeof question !== "string" || question.trim() === "") {
+    console.warn("[BE-CONTROLLER] Stream request rejected: Empty or invalid question");
     res.status(400);
     throw new Error("Please provide a valid question query");
   }
 
   // 1. Validate session ownership
   const session = await ChatSession.findById(sessionId);
-  if (!session || session.userId.toString() !== userId.toString()) {
+  if (!session) {
+    console.warn(`[BE-CONTROLLER] Chat session ${sessionId} not found`);
+    res.status(404);
+    throw new Error("Chat session not found");
+  }
+  if (session.userId.toString() !== userId.toString()) {
+    console.warn(`[BE-CONTROLLER] Chat session access denied for user ${userId}`);
     res.status(404);
     throw new Error("Chat session not found or access denied");
   }
+
+  console.log("[BE-CONTROLLER] Session validated successfully. Initializing SSE connection.");
 
   // 2. Set SSE Headers
   res.setHeader("Content-Type", "text/event-stream");
@@ -171,8 +187,18 @@ const streamSessionQuestion = asyncHandler(async (req, res) => {
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
 
-  // 3. Trigger streaming service
-  await streamingService.streamRAGResponse(res, sessionId, question);
+  console.log("[BE-CONTROLLER] SSE headers flushed. Delegating to streamingService.");
+
+  // Create AbortController to handle stop response request
+  const abortController = new AbortController();
+  req.on("close", () => {
+    console.log(`[BE-CONTROLLER] Client closed connection for session ${sessionId}. Triggering abort signal.`);
+    abortController.abort();
+  });
+
+  // 3. Trigger streaming service with signal
+  await streamingService.streamRAGResponse(res, sessionId, question, abortController.signal);
+  console.log("[BE-CONTROLLER] streamRAGResponse call finished.");
 });
 
 module.exports = {

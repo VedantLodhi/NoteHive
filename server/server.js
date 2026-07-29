@@ -56,6 +56,23 @@ const errorMiddleware = require("./middlewares/errorMiddleware");
       console.error(`\nEmbedding Provider: Ollama\n\nConfigured Model:\n${embedModel}\n\nInstalled Models:\n${installedModels.join(", ") || "None"}\n\nStartup aborted.\n\nEmbedding model "${embedModel}" is not installed.\n\nRun:\n\nollama pull ${embedModel}\n`);
       process.exit(1);
     }
+    
+    // Warm the primary generation model asynchronously at boot
+    console.log(`[STARTUP] Pre-warming primary model "${primaryModel}" via Ollama API...`);
+    fetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: primaryModel,
+        messages: [],
+        keep_alive: env.OLLAMA_KEEP_ALIVE
+      })
+    }).then(res => {
+      if (res.ok) console.log(`[STARTUP] Primary model "${primaryModel}" pre-warmed successfully.`);
+      else console.warn(`[STARTUP] Pre-warming returned status: ${res.status}`);
+    }).catch(err => {
+      console.warn(`[STARTUP] Pre-warming failed: ${err.message}`);
+    });
 
     const mongoose = require("mongoose");
     if (mongoose.connection.readyState === 0) {

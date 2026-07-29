@@ -5,7 +5,7 @@
  */
 
 /**
- * Builds the system instruction and prompt for Gemini grounding.
+ * Builds the system instruction and prompt for Ollama grounding.
  * 
  * @param {String} question - User question
  * @param {Array<Object>} chunks - Retrieved document chunks
@@ -21,14 +21,11 @@ const buildContextPrompt = (question, chunks) => {
     .join("\n\n---\n\n");
 
   // Detailed system instructions to enforce absolute grounding and prevent hallucination
-  const systemInstruction = `You are NoteHive's premium AI Assistant. Your task is to answer the user's question using ONLY the facts and information from the Context excerpts provided.
-
-CRITICAL INSTRUCTIONS:
-1. Grounding: Answer the question using ONLY the provided Context sections. Do not assume, extrapolate, speculate, or include outside facts. If it is not in the Context, you do not know it.
-2. Exact Fallback: If the answer is not clearly and explicitly stated in the provided Context, you MUST respond with exactly this text and absolutely nothing else:
-"The answer could not be found in the uploaded document."
-3. Style: Keep answers concise, factual, professional, and clear. Avoid preambles ("Based on the context...", "According to the document...") and answer directly.
-4. Citations: Where applicable, cite the sources by referencing their bracketed notation (e.g. [Source 1], [Source 2]) at the end of relevant sentences to help the user locate the reference.`;
+  const systemInstruction = `You are NoteHive's premium AI Assistant. Answer the user's question using ONLY facts from the provided Context.
+Rules:
+1. Grounding: Use ONLY the provided Context. Do not assume or extrapolate. If not in the Context, respond with exactly: "The answer could not be found in the uploaded document."
+2. Style: Keep answers concise, direct, and factual. No preambles.
+3. Citations: Cite reference sources using bracketed notations (e.g., [Source 1]) at the end of relevant sentences.`;
 
   const prompt = `Below is the Context retrieved from the user's private document, followed by their Question.
 
@@ -47,7 +44,7 @@ Grounded Answer:`;
 };
 
 /**
- * Builds system instruction and conversational grounding prompt for Gemini.
+ * Builds system instruction and conversational grounding prompt for Ollama.
  * 
  * @param {String} question - User's latest follow-up question
  * @param {Array<Object>} chunks - Retrieved context chunks
@@ -64,15 +61,12 @@ const buildConversationalContextPrompt = (question, chunks, memoryContext) => {
     .join("\n\n---\n\n");
 
   // Detailed system instructions to enforce absolute grounding and prevent hallucination
-  const systemInstruction = `You are NoteHive's premium AI Assistant with conversational memory. Your task is to answer the user's latest question using ONLY the facts and information from the provided Context excerpts below.
-
-CRITICAL INSTRUCTIONS:
-1. Grounding: Answer the question using ONLY the provided Context sections. Do not assume, extrapolate, speculate, or include outside facts. Conversation history is provided only for conversational context (so you know what "it" or "they" refers to), but you MUST NOT draw answers from memory unless it is explicitly present in the Context excerpts.
-2. Exact Fallback: If the answer is not clearly and explicitly stated in the provided Context, you MUST respond with exactly this text and absolutely nothing else:
-"The answer could not be found in the uploaded document."
-3. Style: Keep answers concise, factual, professional, and clear. Avoid preambles and answer directly.
-4. Citations: Cite reference sources by matching bracketed notations (e.g. [Source 1], [Source 2]) at the end of relevant sentences.
-5. Prioritize Context: Conversation memory should NEVER override document grounding. Document context remains the absolute primary source of truth.`;
+  const systemInstruction = `You are NoteHive's premium AI Assistant with conversational memory. Answer using ONLY facts from the provided Context.
+Rules:
+1. Grounding: Use ONLY the provided Context. Memory history is only for pronoun context. If not in Context, respond with exactly: "The answer could not be found in the uploaded document."
+2. Style: Keep answers concise, direct, and factual. No preambles.
+3. Citations: Cite reference sources using bracketed notations (e.g., [Source 1]) at the end of relevant sentences.
+4. Prioritize Context: Context is absolute truth; memory must never override Context.`;
 
   const prompt = `Below is the Conversation History followed by the newly retrieved Context from the user's private document, and then their latest Question.
 

@@ -50,7 +50,8 @@ class OllamaProvider extends LLMProvider {
             temperature: config.temperature,
             top_p: config.topP,
             num_predict: config.maxOutputTokens
-          }
+          },
+          keep_alive: env.OLLAMA_KEEP_ALIVE
         }),
         signal
       });
@@ -96,54 +97,82 @@ class OllamaProvider extends LLMProvider {
       }
       messages.push({ role: "user", content: prompt });
 
-      const response = await fetch(`${this.baseUrl}/api/chat`, {
+      const requestUrl = `${this.baseUrl}/api/chat`;
+      const requestPayload = {
+        model,
+        messages,
+        stream: true,
+        options: {
+          temperature: config.temperature,
+          top_p: config.topP,
+          num_predict: config.maxOutputTokens
+        },
+        keep_alive: env.OLLAMA_KEEP_ALIVE
+      };
+
+      console.log(`[OLLAMA-PROVIDER] Outgoing stream request to ${requestUrl}:`, JSON.stringify(requestPayload, null, 2));
+
+      const response = await fetch(requestUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          messages,
-          stream: true,
-          options: {
-            temperature: config.temperature,
-            top_p: config.topP,
-            num_predict: config.maxOutputTokens
-          }
-        }),
+        body: JSON.stringify(requestPayload),
         signal
       });
 
+      console.log(`[OLLAMA-PROVIDER] Response headers received. status: ${response.status} ${response.statusText}`);
+
       if (!response.ok) {
-        throw new Error(`HTTP Error ${response.status}: ${response.statusText}`);
+        const errorText = await response.text().catch(() => "");
+        console.error(`[OLLAMA-PROVIDER] Request failed. Status: ${response.status}, text: ${errorText}`);
+        throw new Error(`HTTP Error ${response.status}: ${response.statusText} - ${errorText}`);
       }
 
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
       let usageMetadata = null;
 
+      const reader = response.body.getReader();
       const iterableStream = (async function* () {
-        for await (const chunk of response.body) {
-          if (signal && signal.aborted) {
-            throw new DOMException("The request was cancelled.", "AbortError");
-          }
-          buffer += decoder.decode(chunk, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop();
+        console.log("[OLLAMA-PROVIDER] Beginning async iterable stream reader loop");
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+              console.log("[OLLAMA-PROVIDER] Stream reader finished reading.");
+              break;
+            }
+            if (signal && signal.aborted) {
+              console.warn("[OLLAMA-PROVIDER] Request aborted during stream consumption");
+              throw new DOMException("The request was cancelled.", "AbortError");
+            }
+            const decodedChunk = decoder.decode(value, { stream: true });
+            buffer += decodedChunk;
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
 
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed) continue;
-            const parsed = JSON.parse(trimmed);
-            yield parsed.message?.content || "";
-            if (parsed.done) {
-              usageMetadata = {
-                promptTokens: parsed.prompt_eval_count || 0,
-                completionTokens: parsed.eval_count || 0,
-                totalTokens: (parsed.prompt_eval_count || 0) + (parsed.eval_count || 0)
-              };
-              const latency = performance.now() - start;
-              self.recordSuccess(latency, usageMetadata.completionTokens);
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed) continue;
+              console.log(`[OLLAMA-PROVIDER] Raw line chunk from Ollama: "${trimmed}"`);
+              const parsed = JSON.parse(trimmed);
+              if (parsed.error) {
+                throw new Error(`Ollama stream error: ${parsed.error}`);
+              }
+              yield parsed.message?.content || "";
+              if (parsed.done) {
+                usageMetadata = {
+                  promptTokens: parsed.prompt_eval_count || 0,
+                  completionTokens: parsed.eval_count || 0,
+                  totalTokens: (parsed.prompt_eval_count || 0) + (parsed.eval_count || 0)
+                };
+                const latency = performance.now() - start;
+                console.log(`[OLLAMA-PROVIDER] Done received. Latency: ${latency}ms, Usage:`, usageMetadata);
+                self.recordSuccess(latency, usageMetadata.completionTokens);
+              }
             }
           }
+        } finally {
+          reader.releaseLock();
         }
       })();
 
@@ -154,6 +183,7 @@ class OllamaProvider extends LLMProvider {
         getUsage
       };
     } catch (err) {
+      console.error("[OLLAMA-PROVIDER] Error inside generateStream:", err);
       this.recordFailure();
       throw err;
     }

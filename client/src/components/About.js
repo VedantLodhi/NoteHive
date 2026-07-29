@@ -33,7 +33,7 @@ const About = () => {
         </div>
 
         <p>
-          Built with React, Node.js, Express.js, MongoDB, and Gemini AI, NoteHive is designed to help learners transform static documents into intelligent, searchable knowledge systems while maintaining a clean and distraction-free experience.
+          Built with React, Node.js, Express.js, MongoDB, and Ollama AI, NoteHive is designed to help learners transform static documents into intelligent, searchable knowledge systems while maintaining a clean and distraction-free experience.
         </p>
       </div>
 

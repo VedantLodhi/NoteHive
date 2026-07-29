@@ -32,6 +32,9 @@ if (!embeddingModel) {
   errors.push("Configuration Error\nOLLAMA_EMBEDDING_MODEL is not configured.\nPlease configure a valid Ollama embedding model inside your .env file.");
 }
 
+const rawKeepAlive = process.env.OLLAMA_KEEP_ALIVE || "-1";
+const ollamaKeepAlive = !rawKeepAlive || isNaN(rawKeepAlive) ? rawKeepAlive : Number(rawKeepAlive);
+
 const rawFallbacks = process.env.OLLAMA_FALLBACK_MODELS;
 const fallbackModels = rawFallbacks ? rawFallbacks.split(",").map(m => m.trim()).filter(m => m !== "") : [];
 
@@ -145,6 +148,7 @@ const env = {
   OLLAMA_PRIMARY_MODEL: primaryModel,
   OLLAMA_FALLBACK_MODELS: fallbackModels,
   OLLAMA_EMBEDDING_MODEL: embeddingModel,
+  OLLAMA_KEEP_ALIVE: ollamaKeepAlive,
   ACTIVE_PRIMARY_MODEL: primaryModel,
   ACTIVE_FALLBACK_MODELS: fallbackModels,
   ACTIVE_MODELS: activeModels,

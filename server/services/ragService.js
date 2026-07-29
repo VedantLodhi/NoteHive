@@ -1,7 +1,7 @@
 /**
  * services/ragService.js
  * Coordinates NoteHive's RAG pipeline.
- * Retrieves semantic chunks, prompts Gemini/Ollama via providers, and enforces grounded answers.
+ * Retrieves semantic chunks, prompts Ollama via providers, and enforces grounded answers.
  */
 
 const { performance } = require("perf_hooks");

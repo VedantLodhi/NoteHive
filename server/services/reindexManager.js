@@ -80,7 +80,7 @@ const syncWorkspaceConfiguration = async () => {
   let configDoc = await WorkspaceConfiguration.findOne({});
   if (!configDoc) {
     configDoc = new WorkspaceConfiguration({
-      llmProvider: env.LLM_PROVIDER,
+      llmProvider: "ollama",
       embeddingProvider: current.embeddingProvider,
       embeddingModel: current.embeddingModelId,
       embeddingVersion: current.embeddingModelVersion,
@@ -92,7 +92,7 @@ const syncWorkspaceConfiguration = async () => {
       lastIndexedTime: new Date()
     });
   } else {
-    configDoc.llmProvider = env.LLM_PROVIDER;
+    configDoc.llmProvider = "ollama";
     configDoc.embeddingProvider = current.embeddingProvider;
     configDoc.embeddingModel = current.embeddingModelId;
     configDoc.embeddingVersion = current.embeddingModelVersion;

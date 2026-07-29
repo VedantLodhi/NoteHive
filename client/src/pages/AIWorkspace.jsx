@@ -6,8 +6,6 @@ import {
   FaCheckCircle,
   FaExclamationCircle,
   FaUser,
-  FaAlignLeft,
-  FaSlidersH,
   FaBookOpen,
   FaBookmark,
   FaQuoteLeft,
@@ -17,7 +15,13 @@ import {
   FaRegCommentDots,
   FaPaperPlane,
   FaRegQuestionCircle,
-  FaExchangeAlt
+  FaExchangeAlt,
+  FaCog,
+  FaSync,
+  FaArrowDown,
+  FaRegCopy,
+  FaRegThumbsUp,
+  FaRegThumbsDown
 } from "react-icons/fa";
 import UploadCard from "../components/ai/UploadCard";
 import DocumentCard from "../components/ai/DocumentCard";
@@ -208,7 +212,6 @@ const AIWorkspace = () => {
   const [messages, setMessages] = useState([]);
   const [newSessionTitle, setNewSessionTitle] = useState("");
   const [query, setQuery] = useState("");
-  const [highlightedSource, setHighlightedSource] = useState(null);
 
   // Reading HUD parameters persisted in localStorage
   const [readingMode, setReadingMode] = useState(
@@ -296,8 +299,14 @@ const AIWorkspace = () => {
   const [toast, setToast] = useState({ type: "", message: "" });
 
   const [thinkingStep, setThinkingStep] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [citationsDrawerOpen, setCitationsDrawerOpen] = useState(false);
+  const [activeDrawerSources, setActiveDrawerSources] = useState([]);
+  const [expandedSnippetIndexes, setExpandedSnippetIndexes] = useState({});
 
   const messagesEndRef = useRef(null);
+  const chatContainerRef = useRef(null);
+  const userHasScrolledUp = useRef(false);
   const abortControllerRef = useRef(null);
   const activeRequestVersionRef = useRef(0);
   const queryInputRef = useRef(null);
@@ -309,24 +318,100 @@ const AIWorkspace = () => {
       setThinkingStep(1);
       interval = setInterval(() => {
         setThinkingStep((prev) => {
-          if (prev < 4) return prev + 1;
+          if (prev < 3) return prev + 1;
           return prev;
         });
-      }, 1200);
+      }, 1000);
+    } else if (isStreaming) {
+      if (!streamingText) {
+        setThinkingStep(4); // Generating response...
+      } else {
+        setThinkingStep(5); // Streaming answer...
+      }
     } else {
       setThinkingStep(0);
     }
     return () => clearInterval(interval);
-  }, [searching]);
+  }, [searching, isStreaming, streamingText]);
 
   // Scroll to bottom on dialogue changes, loading changes, and token increments
+  // Scroll to bottom on dialogue changes, loading changes, and token increments
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!userHasScrolledUp.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages, streamingText, searching]);
+
+  // Handle manual scroll listener on the conversation container
+  const handleScroll = () => {
+    const container = chatContainerRef.current;
+    if (!container) return;
+
+    // Check if the scroll position is at the bottom (threshold of 60px)
+    const isAtBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight <= 60;
+
+    if (isAtBottom) {
+      userHasScrolledUp.current = false;
+    } else {
+      if (isStreaming) {
+        userHasScrolledUp.current = true;
+      }
+    }
+  };
+
+  const handleOpenCitationsDrawer = (sources) => {
+    setActiveDrawerSources(sources || []);
+    setExpandedSnippetIndexes({});
+    setCitationsDrawerOpen(true);
+  };
+
+  const toggleSnippetExpansion = (index) => {
+    setExpandedSnippetIndexes((prev) => ({
+      ...prev,
+      [index]: !prev[index],
+    }));
+  };
+
+  const highlightSnippetText = (text, queryText) => {
+    if (!text) return "";
+    if (!queryText || !queryText.trim()) return text;
+    const terms = queryText.split(/\s+/).filter(t => t.length > 2);
+    if (terms.length === 0) return text;
+
+    try {
+      const escapedTerms = terms.map(t => t.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|');
+      const regex = new RegExp(`(${escapedTerms})`, 'gi');
+      const parts = text.split(regex);
+      return parts.map((part, i) => 
+        regex.test(part) ? <mark key={i} className="bg-nh-accent-soft text-nh-accent px-0.5 rounded font-semibold animate-fade-in">{part}</mark> : part
+      );
+    } catch (e) {
+      return text;
+    }
+  };
+
+  // Smart polling hook: poll only when documents are currently in a processing state
+  useEffect(() => {
+    const hasProcessingDocs = documents.some(
+      (doc) =>
+        doc.status === "processing" ||
+        ["parsing", "chunking", "embedding", "indexing"].includes(doc.processingStage)
+    );
+
+    if (hasProcessingDocs) {
+      console.log("[FE-AIWORKSPACE] Smart polling active: found processing documents.");
+      const interval = setInterval(() => {
+        fetchDocs(false); // poll silently without global layout spinners
+      }, 3000);
+      return () => clearInterval(interval);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documents]);
 
   const fetchDocs = async (showLoader = false) => {
     if (showLoader) setLoading(true);
@@ -566,7 +651,7 @@ const AIWorkspace = () => {
 
   const handleGenerateEmbeddings = async (docId) => {
     setEmbeddingId(docId);
-    showToast("info", "Computing text embeddings via Google Gemini API...");
+    showToast("info", "Computing text embeddings via Ollama API...");
     try {
       const response = await generateEmbeddings(docId);
       if (response && response.success) {
@@ -605,7 +690,6 @@ const AIWorkspace = () => {
     setStreamingSources([]);
     setStreamingScores([]);
     setIsStreaming(false);
-    setHighlightedSource(null);
     setPdfViewOpen(false);
     setActivePdfPage(1);
     setActiveChunkText("");
@@ -698,7 +782,6 @@ const AIWorkspace = () => {
     setStreamingSources([]);
     setStreamingScores([]);
     setIsStreaming(false);
-    setHighlightedSource(null);
     setPdfViewOpen(false);
     setActivePdfPage(1);
     setActiveChunkText("");
@@ -706,9 +789,13 @@ const AIWorkspace = () => {
     fetchMessages(session._id);
   };
 
-  const handleSendMessage = async (e) => {
+  const handleSendMessage = async (e, customQuestion = null, isRegenerating = false) => {
     if (e) e.preventDefault();
-    if (!activeSession || !query.trim()) return;
+    const userQuestion = customQuestion !== null ? customQuestion : query;
+    if (!activeSession || !userQuestion.trim()) return;
+
+    // Reset autoscroll check whenever starting a query
+    userHasScrolledUp.current = false;
 
     // Increment request version ID to ignore any stale out-of-order responses
     const newVersion = activeRequestVersionRef.current + 1;
@@ -721,21 +808,25 @@ const AIWorkspace = () => {
       console.log("Aborted previous request");
     }
 
-    const userQuestion = query;
-    setQuery("");
+    if (customQuestion === null) {
+      setQuery("");
+    }
     setSearching(true);
     setIsStreaming(true);
     setStreamingText("");
     setStreamingSources([]);
     setStreamingScores([]);
-    setHighlightedSource(null);
 
-    // Push the user bubble immediately
-    setMessages((prev) => [...prev, { role: "user", content: userQuestion }]);
+    // Push the user bubble immediately if we're not regenerating
+    if (!isRegenerating) {
+      setMessages((prev) => [...prev, { role: "user", content: userQuestion }]);
+    }
 
     // Create a new AbortController for request cancellation
     const controller = new AbortController();
     abortControllerRef.current = controller;
+
+    console.log("[FE-AIWORKSPACE] streamSessionQuestion trigger with version:", newVersion);
 
     try {
       await streamSessionQuestion(
@@ -743,19 +834,30 @@ const AIWorkspace = () => {
         userQuestion,
         // onMetadata
         (sources, similarityScores) => {
-          if (newVersion !== activeRequestVersionRef.current) return;
+          console.log("[FE-AIWORKSPACE] onMetadata received:", { sourcesCount: sources?.length, similarityScores });
+          if (newVersion !== activeRequestVersionRef.current) {
+            console.warn("[FE-AIWORKSPACE] Stale version detected in onMetadata, ignoring");
+            return;
+          }
           setStreamingSources(sources);
           setStreamingScores(similarityScores);
           setSearching(false);
         },
         // onToken
         (token) => {
-          if (newVersion !== activeRequestVersionRef.current) return;
+          if (newVersion !== activeRequestVersionRef.current) {
+            console.warn("[FE-AIWORKSPACE] Stale version detected in onToken, ignoring");
+            return;
+          }
           setStreamingText((prev) => prev + token);
         },
         // onDone
         async () => {
-          if (newVersion !== activeRequestVersionRef.current) return;
+          console.log("[FE-AIWORKSPACE] onDone received.");
+          if (newVersion !== activeRequestVersionRef.current) {
+            console.warn("[FE-AIWORKSPACE] Stale version detected in onDone, ignoring");
+            return;
+          }
           abortControllerRef.current = null;
           setIsStreaming(false);
           await fetchMessages(activeSession._id);
@@ -765,32 +867,97 @@ const AIWorkspace = () => {
           fetchSessions(selectedDoc._id);
         },
         // onError
-        (err) => {
+        async (err) => {
+          console.error("[FE-AIWORKSPACE] onError received:", err);
           if (err.name === "AbortError" || String(err).includes("AbortError")) {
-            console.log("Request was aborted, suppressing error toast");
+            console.log("Request was aborted, suppressing error toast.");
+            abortControllerRef.current = null;
+            setIsStreaming(false);
+            setSearching(false);
+            setStreamingText("");
+            setStreamingSources([]);
+            setStreamingScores([]);
             return;
           }
-          if (newVersion !== activeRequestVersionRef.current) return;
+          if (newVersion !== activeRequestVersionRef.current) {
+            console.warn("[FE-AIWORKSPACE] Stale version detected in onError, ignoring");
+            return;
+          }
           abortControllerRef.current = null;
           setIsStreaming(false);
           setSearching(false);
-          setQuery(userQuestion); // Restore user question so they don't lose it
+          if (!isRegenerating) {
+            setQuery(userQuestion); // Restore user question so they don't lose it
+          }
           showToast("error", err.message || "Incremental streaming interrupted.");
         },
         controller.signal
       );
     } catch (err) {
+      console.error("[FE-AIWORKSPACE] streamSessionQuestion synchronous catch:", err);
       if (err.name === "AbortError" || String(err).includes("AbortError")) {
-        console.log("Request was aborted, suppressing error toast");
+        console.log("Request was aborted, suppressing error toast.");
+        abortControllerRef.current = null;
+        setIsStreaming(false);
+        setSearching(false);
+        setStreamingText("");
+        setStreamingSources([]);
+        setStreamingScores([]);
         return;
       }
       if (newVersion !== activeRequestVersionRef.current) return;
       abortControllerRef.current = null;
       setIsStreaming(false);
       setSearching(false);
-      setQuery(userQuestion); // Restore user question so they don't lose it
+      if (!isRegenerating) {
+        setQuery(userQuestion); // Restore user question so they don't lose it
+      }
       showToast("error", "Failed to compile stream reader.");
     }
+  };
+
+  const handleStopStreaming = () => {
+    if (abortControllerRef.current) {
+      console.log("[FE-AIWORKSPACE] User clicked Stop button. Aborting stream request.");
+      
+      // Append the partial text dynamically to local messages list
+      if (streamingText.trim()) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: streamingText,
+            sources: streamingSources,
+            stopped: true
+          }
+        ]);
+      }
+      
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsStreaming(false);
+    setSearching(false);
+    
+    // Clear streaming states
+    setStreamingText("");
+    setStreamingSources([]);
+    setStreamingScores([]);
+  };
+
+  const handleRegenerateResponse = async () => {
+    const lastUserMsg = [...messages].reverse().find(msg => msg.role === "user");
+    if (!lastUserMsg) return;
+    
+    setMessages((prev) => {
+      const copy = [...prev];
+      if (copy.length > 0 && copy[copy.length - 1].role === "assistant") {
+        copy.pop(); // Remove last assistant response
+      }
+      return copy;
+    });
+
+    handleSendMessage(null, lastUserMsg.content, true);
   };
 
   const handleQuickPrompt = (promptText) => {
@@ -798,7 +965,6 @@ const AIWorkspace = () => {
   };
 
   const handleSourceHighlight = (index) => {
-    setHighlightedSource(index);
     const element = document.getElementById(`source-chunk-${index}`);
     if (element) {
       element.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -826,12 +992,7 @@ const AIWorkspace = () => {
     showToast("success", "Response saved as Markdown study note!");
   };
 
-  const handleScrollToCitations = () => {
-    const element = document.getElementById("citations-section");
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
+
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -843,50 +1004,33 @@ const AIWorkspace = () => {
   })();
 
   // Render RAG thinking step timeline sequence
-  const renderThinkingTimeline = () => {
-    const steps = [
-      { id: 1, text: "Searching Ingested Records...", icon: "🔍" },
-      { id: 2, text: "Retrieving Vector Context...", icon: "⚡" },
-      { id: 3, text: "Grounding Sources Accuracy...", icon: "💎" },
-      { id: 4, text: "Synthesizing response...", icon: "✍️" },
-    ];
+  // Render minimal AI thinking indicator with staggered animated dots
+  const renderThinkingIndicator = () => {
+    let statusText = "Thinking...";
+    if (thinkingStep === 3) {
+      statusText = "Analyzing your documents...";
+    } else if (thinkingStep >= 4) {
+      statusText = "Generating your response...";
+    }
 
     return (
-      <div className="flex flex-col gap-3.5 py-3 w-[260px] select-none font-semibold">
-        {steps.map((step) => {
-          const isActive = thinkingStep === step.id;
-          const isDone = thinkingStep > step.id;
-          return (
-            <div key={step.id} className="flex items-center gap-3 transition-all duration-300">
-              <span className={`h-5.5 w-5.5 rounded-full flex items-center justify-center text-[10px] border shrink-0 ${isDone
-                  ? "bg-nh-success/15 border-nh-success text-nh-success"
-                  : isActive
-                    ? "bg-nh-accent-soft border-nh-accent text-nh-accent animate-pulse"
-                    : "bg-nh-surface-2 border-nh-border text-nh-muted opacity-50"
-                }`}>
-                {isDone ? "✓" : step.icon}
-              </span>
-              <span className={`text-xs transition-colors duration-300 ${isDone
-                  ? "text-nh-muted line-through font-normal"
-                  : isActive
-                    ? "text-nh-accent font-bold"
-                    : "text-nh-muted opacity-50"
-                }`}>
-                {step.text}
-              </span>
-            </div>
-          );
-        })}
+      <div className="flex items-center gap-3 py-2.5 select-none text-nh-muted text-xs font-semibold">
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="w-1.5 h-1.5 bg-nh-accent rounded-full animate-bounce" style={{ animationDelay: "-0.3s" }} />
+          <span className="w-1.5 h-1.5 bg-nh-accent rounded-full animate-bounce" style={{ animationDelay: "-0.15s" }} />
+          <span className="w-1.5 h-1.5 bg-nh-accent rounded-full animate-bounce" />
+        </div>
+        <span className="animate-pulse text-nh-muted-deep">{statusText}</span>
       </div>
     );
   };
 
   // Determine density-based classes for chat wrapper
-  let densityContainerClass = "p-8 gap-6 h-[550px] md:h-[620px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
+  let densityContainerClass = "p-8 gap-6 h-[calc(100vh-240px)] min-h-[520px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border/20 bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
   if (density === "compact") {
-    densityContainerClass = "p-4 gap-4.5 h-[550px] md:h-[620px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
+    densityContainerClass = "p-4 gap-4.5 h-[calc(100vh-240px)] min-h-[520px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border/20 bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
   } else if (density === "spacious") {
-    densityContainerClass = "p-10 gap-8 h-[550px] md:h-[620px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
+    densityContainerClass = "p-10 gap-8 h-[calc(100vh-240px)] min-h-[520px] overflow-y-auto flex flex-col shadow-nh-soft border border-nh-border/20 bg-nh-surface/65 backdrop-blur-md rounded-nh-lg";
   }
 
   // Determine layouts columns based on preset configurations
@@ -955,7 +1099,7 @@ const AIWorkspace = () => {
       )}
 
       {/* Luxury Display Header - Hidden completely inside distraction-free Zen Mode */}
-      {!zenMode && (
+      {!zenMode && !selectedDoc && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10 pb-6 border-b border-nh-border animate-fade-in">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 text-nh-accent">
@@ -973,7 +1117,7 @@ const AIWorkspace = () => {
       )}
 
       {/* Outer Grid Layout (Collapse side documents bar completely on Focus or Zen Mode) */}
-      <div className={`grid grid-cols-1 ${(focusMode || zenMode) ? "" : "lg:grid-cols-[minmax(320px,_30%)_1fr]"} gap-8 items-start`}>
+      <div className={`grid grid-cols-1 ${(focusMode || zenMode) ? "" : "lg:grid-cols-[280px_1fr]"} gap-8 items-start`}>
 
         {/* Left Column - Upload + Document List (Hidden inside Focus / Zen Mode) */}
         {!focusMode && !zenMode && (
@@ -1014,29 +1158,22 @@ const AIWorkspace = () => {
                     <div className="flex items-start gap-3">
                       <span className="h-5 w-5 shrink-0 rounded-full bg-nh-surface-2 border border-nh-border flex items-center justify-center font-bold text-[10px]">1</span>
                       <div>
-                        <p className="font-bold">Ingest Document</p>
-                        <p className="text-[10px] text-nh-muted leading-snug font-normal">File uploads and converts text synchronously.</p>
+                        <p className="font-bold">Upload Document</p>
+                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Select a research paper, PDF, or DOCX document.</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="h-5 w-5 shrink-0 rounded-full bg-nh-surface-2 border border-nh-border flex items-center justify-center font-bold text-[10px]">2</span>
                       <div>
-                        <p className="font-bold">Segment Chunks</p>
-                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Text parses into overlapping context blocks.</p>
+                        <p className="font-bold">Automated Indexing</p>
+                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Parsing, chunking, and embedding generation happen cascadingly.</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="h-5 w-5 shrink-0 rounded-full bg-nh-surface-2 border border-nh-border flex items-center justify-center font-bold text-[10px]">3</span>
-                      <div>
-                        <p className="font-bold">Compute Embeddings</p>
-                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Vectors map into multidimensional coordinate maps.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <span className="h-5 w-5 shrink-0 rounded-full bg-nh-success/15 border border-nh-success/30 flex items-center justify-center font-bold text-[10px] text-nh-success">4</span>
+                      <span className="h-5 w-5 shrink-0 rounded-full bg-nh-success/15 border border-nh-success/30 flex items-center justify-center font-bold text-[10px] text-nh-success">3</span>
                       <div>
                         <p className="font-bold text-nh-success">Grounded RAG Chat</p>
-                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Gemini streams multi-turn verifiably cited responses.</p>
+                        <p className="text-[10px] text-nh-muted leading-snug font-normal">Open chat and stream verified cited answers instantly.</p>
                       </div>
                     </div>
                   </div>
@@ -1066,161 +1203,60 @@ const AIWorkspace = () => {
         <div className="w-full min-w-0">
           {selectedDoc ? (
             <div className="flex flex-col gap-6 animate-fade-in">
+              {/* Sticky Workspace Header */}
+              <div className="sticky top-0 z-30 bg-nh-surface/90 backdrop-blur-md py-3 px-4 border-b border-nh-border/20 flex items-center justify-between select-none rounded-nh-sm">
+                {/* View Switcher tab */}
+                <div className="flex items-center gap-1.5 bg-nh-surface-2 border border-nh-border rounded px-2 py-1">
+                  <span className="text-[10px] font-bold text-nh-muted uppercase mr-1 flex items-center gap-1">
+                    <FaExchangeAlt className="text-[9px] opacity-75" />
+                    <span>View:</span>
+                  </span>
+                  {["chat", "graph"].map((tb) => {
+                    const isChat = tb === "chat";
+                    const isEmbedded = selectedDoc && selectedDoc.processingStage === "embedded";
+                    const isDisabled = isChat && !isEmbedded;
 
-              {/* Reading settings HUD Floating Control bar */}
-              <div className="nh-card p-4 border border-nh-border/30 shadow-nh-soft">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 select-none">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {/* View Switcher Segmented Controller Tab */}
-                    <div className="flex items-center gap-1 bg-nh-surface-2 border border-nh-border rounded px-2.5 py-1">
-                      <span className="text-[10px] font-bold text-nh-muted uppercase mr-1.5 flex items-center gap-1">
-                        <FaExchangeAlt className="text-[9px] opacity-75" />
-                        <span>View Mode:</span>
-                      </span>
-                      {["chat", "graph"].map((tb) => {
-                        const isChat = tb === "chat";
-                        const isEmbedded = selectedDoc && selectedDoc.processingStage === "embedded";
-                        const isDisabled = isChat && !isEmbedded;
-
-                        return (
-                          <button
-                            key={tb}
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => {
-                              if (tb === "graph" && docChunks.length === 0) {
-                                fetchChunksForGraph(selectedDoc._id);
-                              }
-                              setActiveTab(tb);
-                            }}
-                            className={`px-2.5 py-0.5 text-[10px] font-bold rounded capitalize transition-colors ${isDisabled
-                                ? "opacity-40 cursor-not-allowed text-nh-muted"
-                                : activeTab === tb
-                                  ? "bg-nh-accent text-white"
-                                  : "text-nh-muted hover:text-nh-text cursor-pointer"
-                              }`}
-                            title={
-                              isDisabled
-                                ? "Chat activates only after vector embeddings are computed"
-                                : tb === "graph"
-                                  ? "Structural Knowledge Graph View"
-                                  : "Conversational Chat View"
-                            }
-                          >
-                            {tb}
-                          </button>
-                        );
-                      })}
-
-                    </div>
-
-                    {/* Reading Mode Toggle */}
-                    <button
-                      type="button"
-                      onClick={() => setReadingMode(!readingMode)}
-                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${readingMode
-                          ? "bg-nh-accent-soft border-nh-accent text-nh-primary-deep"
-                          : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                        }`}
-                      title="Toggle Reading Mode for larger sizes and spacious text line intervals"
-                    >
-                      <FaBookOpen className="text-xs" />
-                      <span>Reading Mode: {readingMode ? "Active" : "Standard"}</span>
-                    </button>
-
-                    {/* Font Size select */}
-                    <div className="flex items-center gap-1 bg-nh-surface-2 border border-nh-border rounded px-2.5 py-1">
-                      <span className="text-[10px] font-bold text-nh-muted uppercase mr-1.5">Font Size:</span>
-                      {["small", "medium", "large"].map((sz) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => setReadingSize(sz)}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${readingSize === sz
-                              ? "bg-nh-accent text-white"
-                              : "text-nh-muted hover:text-nh-text"
-                            }`}
-                        >
-                          {sz}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Gap Padding Density select */}
-                    <div className="flex items-center gap-1 bg-nh-surface-2 border border-nh-border rounded px-2.5 py-1">
-                      <span className="text-[10px] font-bold text-nh-muted uppercase mr-1.5">Density:</span>
-                      {["compact", "comfortable", "spacious"].map((ds) => (
-                        <button
-                          key={ds}
-                          type="button"
-                          onClick={() => setDensity(ds)}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${density === ds
-                              ? "bg-nh-accent text-white"
-                              : "text-nh-muted hover:text-nh-text"
-                            }`}
-                        >
-                          {ds}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Resizable Layout Presets and Focus / Zen Modes */}
-                  <div className="flex items-center gap-3">
-                    {!focusMode && !zenMode && (
-                      <div className="flex items-center gap-1 bg-nh-surface-2 border border-nh-border rounded px-2.5 py-1">
-                        <span className="text-[10px] font-bold text-nh-muted uppercase mr-1.5">Split Layout:</span>
-                        {["compact", "balanced", "wide"].map((lay) => (
-                          <button
-                            key={lay}
-                            type="button"
-                            onClick={() => setLayoutMode(lay)}
-                            className={`px-2 py-0.5 text-[10px] font-bold rounded capitalize cursor-pointer transition-colors ${layoutMode === lay
-                                ? "bg-nh-accent text-white"
-                                : "text-nh-muted hover:text-nh-text"
-                              }`}
-                            title={`Resize columns sidebar ratio: ${lay}`}
-                          >
-                            {lay}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Focus Mode button */}
-                    {!zenMode && (
+                    return (
                       <button
+                        key={tb}
                         type="button"
-                        onClick={() => setFocusMode(!focusMode)}
-                        className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${focusMode
-                            ? "bg-nh-primary text-white border-nh-primary"
-                            : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
-                          }`}
-                        title="Toggle Focus Mode to maximize the conversation view and collapse document menus"
-                      >
-                        <FaSlidersH className="text-xs" />
-                        <span>{focusMode ? "Exit Focus" : "Focus Mode"}</span>
-                      </button>
-                    )}
-
-                    {/* Zen Reading Mode button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFocusMode(false);
-                        setZenMode(!zenMode);
-                      }}
-                      className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${zenMode
-                          ? "bg-nh-primary text-white border-nh-primary animate-pulse shadow-[0_0_12px_rgba(122,92,69,0.3)]"
-                          : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
+                        disabled={isDisabled}
+                        onClick={() => {
+                          if (tb === "graph" && docChunks.length === 0) {
+                            fetchChunksForGraph(selectedDoc._id);
+                          }
+                          setActiveTab(tb);
+                        }}
+                        className={`px-3 py-0.5 text-[10px] font-bold rounded capitalize transition-colors ${
+                          isDisabled
+                            ? "opacity-40 cursor-not-allowed text-nh-muted"
+                            : activeTab === tb
+                              ? "bg-nh-accent text-white shadow-sm"
+                              : "text-nh-muted hover:text-nh-text cursor-pointer"
                         }`}
-                      title="Toggle Distraction-free Zen Reading Mode (Press ESC to exit)"
-                    >
-                      <FaBookOpen className="text-xs" />
-                      <span>{zenMode ? "Exit Zen (ESC)" : "Zen Mode"}</span>
-                    </button>
-                  </div>
+                        title={
+                          isDisabled
+                            ? "Chat activates only after vector embeddings are computed"
+                            : tb === "graph"
+                              ? "Structural Knowledge Graph View"
+                              : "Conversational Chat View"
+                        }
+                      >
+                        {tb}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {/* Settings Gear Action */}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="nh-btn border border-nh-border/80 hover:border-nh-accent/35 hover:bg-nh-accent-soft/10 text-nh-muted hover:text-nh-accent !p-2 rounded shadow-sm transition-all"
+                  title="Configure Workspace Layout & Fonts"
+                >
+                  <FaCog className="text-sm" />
+                </button>
               </div>
 
               {/* Tab Selector Rendering view logic */}
@@ -1244,7 +1280,7 @@ const AIWorkspace = () => {
                         <FaBrain className="mx-auto text-5xl text-nh-accent animate-pulse" />
                         <h4 className="font-display text-xl text-nh-text font-bold">Initialize Document Chunks</h4>
                         <p className="text-xs text-nh-muted leading-relaxed">
-                          Please run text segment segmentation chunking and Gemini embeddings computation inside the Ingested Documents panel to view this visual structural mapping.
+                          Please run text segment segmentation chunking and Ollama embeddings computation inside the Ingested Documents panel to view this visual structural mapping.
                         </p>
                       </div>
                     ) : (
@@ -1477,9 +1513,9 @@ const AIWorkspace = () => {
                                 key={session._id}
                                 onClick={() => handleSelectSession(session)}
                                 onMouseMove={handleMouseMove}
-                                className={`p-3 rounded-nh border cursor-pointer select-none transition-all duration-200 flex flex-col gap-1.5 nh-spotlight ${isActive
-                                    ? "bg-nh-accent-soft/30 border-nh-accent shadow-[0_2px_12px_rgba(154,123,98,0.12)] font-semibold text-nh-primary-deep"
-                                    : "bg-nh-surface-2/65 hover:border-nh-accent/30"
+                                className={`p-2.5 rounded-nh-sm cursor-pointer select-none transition-all duration-200 flex flex-col gap-1 nh-spotlight ${isActive
+                                    ? "bg-nh-accent-soft/20 border-l-4 border-l-nh-accent pl-3 rounded-l-none text-nh-primary-deep font-semibold shadow-sm"
+                                    : "border-none bg-transparent hover:bg-nh-surface-2/40 text-nh-muted hover:text-nh-text"
                                   }`}
                               >
                                 <div className="flex items-center justify-between text-xs font-bold">
@@ -1505,7 +1541,7 @@ const AIWorkspace = () => {
                     {activeSession ? (
                       <div className="flex flex-col gap-6 w-full">
                         {/* Chat Bubble Thread Panel */}
-                        <div className={densityContainerClass}>
+                        <div ref={chatContainerRef} onScroll={handleScroll} className={densityContainerClass}>
                           {loadingMessages ? (
                             <div className="flex flex-col gap-6 w-full max-w-[950px] mx-auto py-4">
                               {[1, 2].map((i) => (
@@ -1575,42 +1611,98 @@ const AIWorkspace = () => {
                                             sources={msg.sources || currentSources}
                                           />
 
+                                          {/* Compact References section directly beneath each AI response */}
+                                          {!isUser && msg.sources && msg.sources.length > 0 && (
+                                            <div className="mt-3.5 pt-3 border-t border-nh-border/20 flex items-center justify-between text-xs select-none animate-fade-in font-semibold">
+                                              <div className="flex items-center gap-1.5 font-bold text-nh-muted">
+                                                <span>Sources ({msg.sources.length})</span>
+                                              </div>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenCitationsDrawer(msg.sources)}
+                                                className="text-nh-accent hover:underline font-bold cursor-pointer transition-colors"
+                                              >
+                                                View References →
+                                              </button>
+                                            </div>
+                                          )}
+
+                                          {/* Generation stopped label */}
+                                          {!isUser && msg.stopped && (
+                                            <p className="text-[10px] font-bold text-nh-danger mt-2 flex items-center gap-1.5 select-none">
+                                              <span className="h-1.5 w-1.5 rounded-full bg-nh-danger animate-pulse" />
+                                              <span>Generation stopped.</span>
+                                            </p>
+                                          )}
+
                                           {/* Hover Assistant menu block */}
                                           {!isUser && (
-                                            <div className="opacity-0 group-hover/bubble:opacity-100 transition-opacity duration-200 absolute right-3 -bottom-4.5 bg-nh-surface border border-nh-border rounded-nh-sm px-2.5 py-1.5 shadow-md flex items-center gap-2 z-20 select-none">
+                                            <div className="opacity-0 group-hover/bubble:opacity-100 transition-opacity duration-200 absolute right-3 -bottom-4 bg-nh-surface border border-nh-border rounded-nh-sm px-2 py-1 shadow-md flex items-center gap-2 z-20 select-none">
                                               <button
                                                 type="button"
                                                 onClick={() => {
                                                   navigator.clipboard.writeText(msg.content);
                                                   showToast("success", "Copied AI response text!");
                                                 }}
-                                                className="text-[10px] font-bold text-nh-muted hover:text-nh-accent transition-colors flex items-center gap-1 cursor-pointer"
-                                                title="Copy to clipboard"
+                                                className="p-1 hover:text-nh-accent text-nh-muted transition-colors cursor-pointer flex items-center justify-center"
+                                                title="Copy Response"
                                               >
-                                                Copy
+                                                <FaRegCopy className="text-xs" />
                                               </button>
-                                              <span className="text-nh-border text-[9px]">|</span>
+                                              
+                                              {/* Only show Regenerate for the very last message in the thread */}
+                                              {index === messages.length - 1 && (
+                                                <button
+                                                  type="button"
+                                                  onClick={handleRegenerateResponse}
+                                                  className="p-1 hover:text-nh-accent text-nh-muted transition-colors cursor-pointer flex items-center justify-center"
+                                                  title="Regenerate Response"
+                                                >
+                                                  <FaSync className="text-[10px]" />
+                                                </button>
+                                              )}
+
                                               <button
                                                 type="button"
                                                 onClick={() => handleSaveAsMarkdown(msg.content)}
-                                                className="text-[10px] font-bold text-nh-muted hover:text-nh-accent transition-colors flex items-center gap-1 cursor-pointer"
-                                                title="Save response as markdown note file"
+                                                className="p-1 hover:text-nh-accent text-nh-muted transition-colors cursor-pointer flex items-center justify-center"
+                                                title="Save as Markdown (.md)"
                                               >
-                                                Save (.md)
+                                                <FaArrowDown className="text-xs" />
                                               </button>
+
                                               {msg.sources && msg.sources.length > 0 && (
-                                                <>
-                                                  <span className="text-nh-border text-[9px]">|</span>
-                                                  <button
-                                                    type="button"
-                                                    onClick={handleScrollToCitations}
-                                                    className="text-[10px] font-bold text-nh-muted hover:text-nh-accent transition-colors flex items-center gap-1 cursor-pointer"
-                                                    title="Scroll down to citation context panel"
-                                                  >
-                                                    Citations
-                                                  </button>
-                                                </>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleOpenCitationsDrawer(msg.sources)}
+                                                  className="p-1 hover:text-nh-accent text-nh-muted transition-colors cursor-pointer flex items-center justify-center"
+                                                  title="View Referenced Sources"
+                                                >
+                                                  <FaBookmark className="text-[10px]" />
+                                                </button>
                                               )}
+
+                                              <span className="text-nh-border text-[9px] select-none">|</span>
+
+                                              {/* Thumbs Up Placeholder for future expansion */}
+                                              <button
+                                                type="button"
+                                                disabled
+                                                className="p-1 text-nh-muted/30 cursor-not-allowed flex items-center justify-center"
+                                                title="Like Response (Coming Soon)"
+                                              >
+                                                <FaRegThumbsUp className="text-xs" />
+                                              </button>
+
+                                              {/* Thumbs Down Placeholder for future expansion */}
+                                              <button
+                                                type="button"
+                                                disabled
+                                                className="p-1 text-nh-muted/30 cursor-not-allowed flex items-center justify-center"
+                                                title="Dislike Response (Coming Soon)"
+                                              >
+                                                <FaRegThumbsDown className="text-xs" />
+                                              </button>
                                             </div>
                                           )}
                                         </div>
@@ -1624,13 +1716,13 @@ const AIWorkspace = () => {
                               {isStreaming && (
                                 <div className="flex items-end gap-3 max-w-[95%] mr-auto animate-fade-in w-full max-w-[950px] mx-auto">
                                   <div className="bg-nh-surface/85 border border-nh-accent/30 px-5 py-3.5 rounded-nh rounded-bl-none shadow-nh-soft relative">
-                                    <p className="text-[10px] text-nh-accent font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 select-none">
-                                      <FaBrain className="text-[11px] animate-pulse" />
-                                      <span>Gemini Grounding...</span>
+                                    <p className="text-[10px] text-nh-muted font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 select-none">
+                                      <FaBrain className="text-[11px] text-nh-accent animate-pulse" />
+                                      <span>NoteHive AI</span>
                                     </p>
 
-                                    {searching ? (
-                                      renderThinkingTimeline()
+                                    {searching || !streamingText ? (
+                                      renderThinkingIndicator()
                                     ) : (
                                       <div className="after:content-['▋'] after:ml-0.5 after:animate-pulse after:text-nh-accent select-text">
                                         <MarkdownRenderer
@@ -1640,6 +1732,22 @@ const AIWorkspace = () => {
                                           readingSize={readingSize}
                                           sources={streamingSources}
                                         />
+
+                                        {/* Compact References section for active streaming response */}
+                                        {streamingSources && streamingSources.length > 0 && (
+                                          <div className="mt-3.5 pt-3 border-t border-nh-border/20 flex items-center justify-between text-xs select-none animate-fade-in font-semibold">
+                                            <div className="flex items-center gap-1.5 font-bold text-nh-muted">
+                                              <span>Sources ({streamingSources.length})</span>
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenCitationsDrawer(streamingSources)}
+                                              className="text-nh-accent hover:underline font-bold cursor-pointer transition-colors"
+                                            >
+                                              View References →
+                                            </button>
+                                          </div>
+                                        )}
                                       </div>
                                     )}
                                   </div>
@@ -1660,80 +1768,32 @@ const AIWorkspace = () => {
                               value={query}
                               onChange={(e) => setQuery(e.target.value)}
                               disabled={searching || isStreaming || loadingMessages}
-                              placeholder={isStreaming ? "Synthesizing streamed RAG completion..." : "Type your RAG query or follow-up question..."}
+                              placeholder={isStreaming || searching ? "Generating response..." : "Type your RAG query or follow-up question..."}
                               className="nh-input pr-14 shadow-sm border border-nh-border bg-nh-surface-2 focus:bg-nh-surface transition-all rounded-nh py-3.5 px-4 font-semibold text-sm"
                               required
                             />
-                            <button
-                              type="submit"
-                              disabled={searching || isStreaming || loadingMessages || !query.trim()}
-                              className={`absolute right-2 top-1/2 -translate-y-1/2 nh-btn !p-2.5 shrink-0 rounded-nh-sm bg-gradient-to-r from-nh-primary to-nh-primary-deep shadow-sm transition-all duration-300 ${searching || isStreaming ? "opacity-50 cursor-not-allowed scale-95" : "hover:scale-105 active:scale-95"
-                                }`}
-                            >
-                              <FaPaperPlane className="text-xs text-white" />
-                            </button>
+                            {searching || isStreaming ? (
+                              <button
+                                type="button"
+                                onClick={handleStopStreaming}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 nh-btn !p-2.5 shrink-0 rounded-nh-sm bg-nh-danger hover:bg-nh-danger-deep text-white shadow-sm transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center"
+                                title="Stop Response Generation"
+                              >
+                                <span className="h-2.5 w-2.5 bg-white rounded-sm animate-pulse" />
+                              </button>
+                            ) : (
+                              <button
+                                type="submit"
+                                disabled={searching || isStreaming || loadingMessages || !query.trim()}
+                                className={`absolute right-2 top-1/2 -translate-y-1/2 nh-btn !p-2.5 shrink-0 rounded-nh-sm bg-gradient-to-r from-nh-primary to-nh-primary-deep shadow-sm transition-all duration-300 ${searching || isStreaming ? "opacity-50 cursor-not-allowed scale-95" : "hover:scale-105 active:scale-95"
+                                  }`}
+                              >
+                                <FaPaperPlane className="text-xs text-white" />
+                              </button>
+                            )}
                           </form>
                         </div>
 
-                        {/* Dynamic Source reference accordion */}
-                        {currentSources.length > 0 && (
-                          <div id="citations-section" className="space-y-3 mt-4 select-none w-full max-w-[950px] mx-auto scroll-mt-20">
-                            <div className="flex items-center justify-between border-b border-nh-border/50 pb-2">
-                              <h4 className="font-display text-base text-nh-text flex items-center gap-2">
-                                <FaBookOpen className="text-nh-accent text-sm" />
-                                <span>Supporting Context Citations</span>
-                              </h4>
-                              <span className="text-[9px] bg-nh-surface-2 border px-2 py-0.5 rounded-full font-semibold text-nh-muted border-nh-border">
-                                {currentSources.length} {currentSources.length === 1 ? "Citation" : "Citations"}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto pr-1">
-                              {currentSources.map((result, index) => {
-                                const { score, chunkText, chunkIndex, startWord, endWord } = result;
-                                const percentageScore = (score * 100).toFixed(1);
-                                const isHighlighted = highlightedSource === index;
-
-                                return (
-                                  <div
-                                    key={index}
-                                    id={`source-chunk-${index}`}
-                                    onClick={() => handleSourceHighlight(index)}
-                                    className={`p-3.5 rounded-nh border transition-all duration-300 relative bg-nh-surface/50 cursor-pointer ${isHighlighted
-                                        ? "border-nh-accent bg-nh-accent-soft/10 ring-2 ring-nh-accent/35 shadow-md scale-[1.01]"
-                                        : "hover:border-nh-accent/30 border-nh-border/50 hover:shadow-nh-soft"
-                                      }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-3 mb-1.5 text-[9px]">
-                                      <div className="flex items-center gap-1 font-semibold text-nh-muted uppercase tracking-wider">
-                                        <FaBookmark className={`${isHighlighted ? "text-nh-accent" : "text-nh-accent/60"} opacity-75`} />
-                                        <span>Source {index + 1} (Chunk {(chunkIndex ?? 0) + 1} )</span>
-                                      </div>
-                                      <div className="px-2 py-0.5 font-bold uppercase tracking-wider rounded-full border bg-nh-accent-soft/30 border-nh-accent/30 text-nh-accent border-nh-accent/35">
-                                        {percentageScore}% Similarity
-                                      </div>
-                                    </div>
-
-                                    <p className="text-[11px] leading-relaxed text-nh-text font-normal whitespace-pre-line select-text">
-                                      {chunkText}
-                                    </p>
-
-                                    <div className="flex items-center gap-2 pt-1.5 border-t border-nh-border/40 text-[8px] text-nh-muted mt-2 select-none">
-                                      <span className="flex items-center gap-0.5 bg-nh-surface-2 border border-nh-border px-1.5 py-0.5 rounded-nh-sm">
-                                        <FaAlignLeft className="opacity-70" /> Index: {chunkIndex}
-                                      </span>
-                                      {startWord !== undefined && endWord !== undefined && (
-                                        <span className="flex items-center gap-0.5 bg-nh-surface-2 border border-nh-border px-1.5 py-0.5 rounded-nh-sm">
-                                          <FaSlidersH className="opacity-70" /> Words: {startWord} - {endWord}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     ) : (
                       <div className="nh-glass-panel flex flex-col items-center justify-center text-center p-10 min-h-[520px] relative overflow-hidden select-none animate-fade-in border border-nh-border/30 shadow-nh-soft">
@@ -1865,23 +1925,43 @@ const AIWorkspace = () => {
               )}
             </div>
           ) : (
-            <div className="nh-glass-panel flex flex-col items-center justify-center text-center p-10 md:p-20 min-h-[480px] relative overflow-hidden select-none animate-fade-in border border-nh-border/30 shadow-nh-soft">
-              <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-nh-accent-soft blur-3xl opacity-60 animate-pulse" />
-              <div className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-50 animate-pulse" />
+            documents.length === 0 ? (
+              <div className="nh-glass-panel flex flex-col items-center justify-center text-center p-10 md:p-20 min-h-[480px] relative overflow-hidden select-none animate-fade-in border border-nh-border/30 shadow-nh-soft">
+                <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-nh-accent-soft blur-3xl opacity-60 animate-pulse" />
+                <div className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-50 animate-pulse" />
 
-              <div className="relative space-y-6 max-w-md">
-                <FaBrain className="mx-auto text-7xl text-nh-accent animate-pulse" />
-                <h3 className="font-display text-3xl text-nh-text leading-tight">
-                  Real-time Grounded Chat
-                </h3>
-                <p className="text-base text-nh-muted leading-relaxed font-semibold">
-                  Upload your first document to start an AI-powered conversation.
-                </p>
-                <div className="rounded-nh border border-nh-border/50 bg-nh-surface-2/45 p-4 text-xs font-bold text-nh-accent uppercase tracking-wider shadow-inner">
-                  Pipeline: Ingest ➜ Segment ➜ Grounded Streaming Chat
+                <div className="relative space-y-5 max-w-md">
+                  <FaBrain className="mx-auto text-7xl text-nh-accent animate-pulse" />
+                  <h3 className="font-display text-3xl text-nh-text leading-tight">
+                    No documents uploaded
+                  </h3>
+                  <p className="text-sm text-nh-muted leading-relaxed font-semibold">
+                    Upload a PDF or DOCX file to configure your private vector search workspace and initialize RAG chats.
+                  </p>
+                  <div className="rounded-nh border border-nh-border/50 bg-nh-surface-2/45 p-4 text-xs font-bold text-nh-accent uppercase tracking-wider shadow-inner">
+                    Pipeline: Upload ➜ Auto-Index ➜ Grounded Chat
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="nh-glass-panel flex flex-col items-center justify-center text-center p-10 md:p-20 min-h-[480px] relative overflow-hidden select-none animate-fade-in border border-nh-border/30 shadow-nh-soft">
+                <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-nh-accent-soft blur-3xl opacity-60 animate-pulse" />
+                <div className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-nh-accent-soft blur-3xl opacity-50 animate-pulse" />
+
+                <div className="relative space-y-5 max-w-md">
+                  <FaRegCommentDots className="mx-auto text-7xl text-nh-accent animate-pulse" />
+                  <h3 className="font-display text-3xl text-nh-text leading-tight">
+                    No document selected
+                  </h3>
+                  <p className="text-sm text-nh-muted leading-relaxed font-semibold">
+                    Select an active knowledge source from the sidebar to open its workspace session.
+                  </p>
+                  <div className="rounded-nh border border-nh-border/50 bg-nh-surface-2/45 p-4 text-xs font-bold text-nh-accent uppercase tracking-wider shadow-inner">
+                    Tip: Hover over items for details and actions
+                  </div>
+                </div>
+              </div>
+            )
           )}
         </div>
 
@@ -1928,6 +2008,290 @@ const AIWorkspace = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Premium Citations Side Drawer Panel */}
+      <AnimatePresence>
+        {citationsDrawerOpen && (
+          <div className="fixed inset-0 z-50 flex justify-end select-none animate-fade-in">
+            {/* Backdrop Overlay */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCitationsDrawerOpen(false)}
+              className="absolute inset-0 bg-black/45 backdrop-blur-xs cursor-pointer"
+            />
+
+            {/* Slide-out Panel */}
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 220 }}
+              className="relative w-full max-w-md h-full bg-nh-surface border-l border-nh-border shadow-[0_0_50px_rgba(0,0,0,0.25)] flex flex-col z-10"
+            >
+              {/* Header */}
+              <div className="p-5 border-b border-nh-border flex items-center justify-between bg-nh-surface-2/45">
+                <div className="text-left">
+                  <h3 className="font-display text-base text-nh-text font-bold flex items-center gap-2">
+                    <FaBookOpen className="text-nh-accent text-sm" />
+                    <span>Source Citations</span>
+                  </h3>
+                  <p className="text-[10px] text-nh-muted mt-0.5 font-medium">Grounded references matching your AI query</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCitationsDrawerOpen(false)}
+                  className="text-nh-muted hover:text-nh-text font-bold text-base p-1 cursor-pointer transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Citations Scroll List */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-6 text-left">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-bold text-nh-text select-none border-b border-nh-border/60 pb-2">
+                    <span>📄</span>
+                    <span className="truncate max-w-[260px]">
+                      {selectedDoc ? (selectedDoc.originalFileName || selectedDoc.title) : "Knowledge Source"}
+                    </span>
+                    <span className="text-[10px] bg-nh-accent-soft text-nh-accent px-2 py-0.5 rounded-full font-bold ml-auto shrink-0">
+                      {activeDrawerSources.length} {activeDrawerSources.length === 1 ? "Citation" : "Citations"}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {activeDrawerSources.map((citation, index) => {
+                      const isExpanded = !!expandedSnippetIndexes[index];
+                      const percentageScore = (citation.score ? (citation.score * 100).toFixed(0) : null);
+
+                      return (
+                        <div
+                          key={index}
+                          className="p-4 rounded-nh border border-nh-border bg-nh-surface-2/15 hover:border-nh-accent/30 transition-all duration-300 relative flex flex-col gap-3"
+                        >
+                          <div className="flex items-center justify-between text-[9px] font-bold select-none uppercase tracking-wider text-nh-muted">
+                            <span>Citation Reference {index + 1}</span>
+                            {citation.pageNumber !== undefined && (
+                              <span className="bg-nh-surface-2 border border-nh-border px-2 py-0.5 rounded text-[8px]">
+                                Page {citation.pageNumber}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="relative">
+                            <p
+                              className={`text-[11px] leading-relaxed text-nh-text whitespace-pre-line select-text font-medium ${
+                                isExpanded ? "" : "line-clamp-3"
+                              }`}
+                            >
+                              {highlightSnippetText(citation.chunkText, queryInputRef.current?.value || "")}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between select-none pt-2.5 border-t border-nh-border/30 mt-1">
+                            {percentageScore && (
+                              <span className="text-[8px] bg-nh-accent-soft text-nh-accent border border-nh-accent/25 px-1.5 py-0.5 rounded-full font-bold">
+                                {percentageScore}% Match
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleSnippetExpansion(index)}
+                              className="text-[10px] font-bold text-nh-accent hover:underline ml-auto flex items-center gap-0.5 cursor-pointer"
+                            >
+                              {isExpanded ? "Show Less" : "Expand Snippet"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Drawer Footer */}
+              <div className="p-4 border-t border-nh-border bg-nh-surface-2/45 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setCitationsDrawerOpen(false)}
+                  className="nh-btn nh-btn-primary text-xs px-5 py-2 bg-gradient-to-r from-nh-primary to-nh-primary-deep text-white font-bold border-none"
+                >
+                  Close Drawer
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Workspace Settings Modal Overlay */}
+      {settingsOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center animate-fade-in p-4 select-none">
+          <div className="bg-nh-surface border border-nh-border w-full max-w-md rounded-nh shadow-[0_20px_50px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-nh-border flex items-center justify-between">
+              <h3 className="font-display text-lg text-nh-text font-bold flex items-center gap-2">
+                <FaCog className="text-nh-accent text-base animate-spin-slow" />
+                <span>Workspace Settings</span>
+              </h3>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="text-nh-muted hover:text-nh-text transition-colors text-base font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-6 text-left">
+              {/* Section: Appearance */}
+              <div>
+                <h4 className="text-[10px] font-bold text-nh-accent uppercase tracking-wider mb-3 select-none border-b border-nh-border pb-1">Appearance</h4>
+                <div className="flex flex-col gap-4">
+                  {/* Density Selection */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Density</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Padding and margin spacing density</p>
+                    </div>
+                    <div className="flex border border-nh-border rounded overflow-hidden">
+                      {["compact", "comfortable", "spacious"].map((ds) => (
+                        <button
+                          key={ds}
+                          onClick={() => setDensity(ds)}
+                          className={`px-2.5 py-1 text-[10px] font-bold capitalize transition-colors ${
+                            density === ds ? "bg-nh-accent text-white" : "bg-nh-surface-2 text-nh-muted hover:text-nh-text"
+                          }`}
+                        >
+                          {ds}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section: Reading Settings */}
+              <div>
+                <h4 className="text-[10px] font-bold text-nh-accent uppercase tracking-wider mb-3 select-none border-b border-nh-border pb-1">Reading Settings</h4>
+                <div className="flex flex-col gap-4">
+                  {/* Reading Mode Toggle */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Reading Mode</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Enhance content width and spacing</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReadingMode(!readingMode)}
+                      className={`px-3 py-1 text-[10px] font-bold rounded border transition-colors ${
+                        readingMode ? "bg-nh-accent-soft border-nh-accent text-nh-primary-deep" : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
+                      }`}
+                    >
+                      {readingMode ? "Active" : "Standard"}
+                    </button>
+                  </div>
+
+                  {/* Font Size Selection */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Font Size</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Scale text size of assistant bubble</p>
+                    </div>
+                    <div className="flex border border-nh-border rounded overflow-hidden">
+                      {["small", "medium", "large"].map((sz) => (
+                        <button
+                          key={sz}
+                          onClick={() => setReadingSize(sz)}
+                          className={`px-2.5 py-1 text-[10px] font-bold capitalize transition-colors ${
+                            readingSize === sz ? "bg-nh-accent text-white" : "bg-nh-surface-2 text-nh-muted hover:text-nh-text"
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section: Layout Options */}
+              <div>
+                <h4 className="text-[10px] font-bold text-nh-accent uppercase tracking-wider mb-3 select-none border-b border-nh-border pb-1">Layout Options</h4>
+                <div className="flex flex-col gap-4">
+                  {/* Split Layout Selection */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Split Layout</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Adjust sidebar vs. chat width preset</p>
+                    </div>
+                    <div className="flex border border-nh-border rounded overflow-hidden">
+                      {["compact", "balanced", "wide"].map((lay) => (
+                        <button
+                          key={lay}
+                          onClick={() => setLayoutMode(lay)}
+                          className={`px-2.5 py-1 text-[10px] font-bold capitalize transition-colors ${
+                            layoutMode === lay ? "bg-nh-accent text-white" : "bg-nh-surface-2 text-nh-muted hover:text-nh-text"
+                          }`}
+                        >
+                          {lay}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Focus Mode Toggle */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Focus Mode</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Hide sidebars to maximize chat view</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFocusMode(!focusMode)}
+                      className={`px-3 py-1 text-[10px] font-bold rounded border transition-colors ${
+                        focusMode ? "bg-nh-primary text-white border-nh-primary" : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
+                      }`}
+                    >
+                      {focusMode ? "Enabled" : "Disabled"}
+                    </button>
+                  </div>
+
+                  {/* Zen Mode Toggle */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-nh-text">Zen Mode</p>
+                      <p className="text-[10px] text-nh-muted font-normal">Centered layout with zero side elements</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocusMode(false);
+                        setZenMode(!zenMode);
+                      }}
+                      className={`px-3 py-1 text-[10px] font-bold rounded border transition-colors ${
+                        zenMode ? "bg-nh-primary text-white border-nh-primary" : "bg-nh-surface-2 border-nh-border text-nh-muted hover:border-nh-accent/30"
+                      }`}
+                    >
+                      {zenMode ? "Enabled" : "Disabled"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-nh-border bg-nh-surface-2/40 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="nh-btn nh-btn-primary text-xs px-5 py-2 bg-gradient-to-r from-nh-primary to-nh-primary-deep border-none text-white font-bold"
+              >
+                Close Settings
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
