@@ -1,11 +1,12 @@
-// export default CPTrivia;
 import React, { useState, useEffect, useMemo } from "react";
 import { FaClock, FaTrophy, FaStar, FaRegSmileBeam, FaRegSadTear } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
 import Confetti from 'react-confetti';
-import { apiUrl } from "../config/apiBase";
+import { useAuth } from "../context/ContextAuth";
+import * as triviaService from "../services/triviaService";
 
 const CPTrivia = () => {
+  const { user } = useAuth();
   // State declarations
   const [quizData, setQuizData] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -30,22 +31,10 @@ const CPTrivia = () => {
 
   const difficulties = ["Easy", "Medium", "Hard"];
 
-  // Fetch trivia questions
   const fetchTriviaData = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("token");
-      const headers = { "Content-Type": "application/json" };
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-      const response = await fetch(apiUrl("/api/generateTrivia"), {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ topic, difficulty, numQuestions }),
-      });
-
-      const data = await response.json();
+      const data = await triviaService.generateTrivia(topic, difficulty, numQuestions);
       console.log("Received Data:", data);
 
       if (data.quizzes) {
@@ -143,32 +132,18 @@ else {
   // Update leaderboard
 
   const saveLeaderboard = async () => {
-    const token = localStorage.getItem("token");
-    const username = localStorage.getItem("username");
-    
-    if (!token || !username) {
+    if (!user) {
       console.warn("User not authenticated or missing username.");
       return;
     }
   
     try {
-      const response = await fetch(apiUrl("/api/leaderboard/saveLeaderboard"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-      username,
-      topic,
-    difficulty,
-  score: finalScore
-}),
+      await triviaService.saveLeaderboard({
+        username: user.username,
+        topic,
+        difficulty,
+        score: finalScore
       });
-  
-      if (!response.ok) {
-        throw new Error(`Error ${response.status}: ${response.statusText}`);
-      }
   
       console.log("Leaderboard entry saved successfully.");
       fetchLeaderboard();
@@ -176,36 +151,23 @@ else {
       console.error("Error saving leaderboard:", error);
     }
   };
-  
+
   const fetchLeaderboard = async () => {
-    const token = localStorage.getItem("token");
-  
-    if (!token) {
-      console.warn("No authentication token found.");
-      return;
-    }
-  
+    if (!user) return;
+
     try {
-      const response = await fetch(apiUrl("/api/leaderboard/getLeaderboard"), {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-      });
-  
-      const data = await response.json();
+      const data = await triviaService.getLeaderboard();
       if (Array.isArray(data.leaderboard)) {
         setLeaderboard(data.leaderboard);
       }
     } catch (error) {
       console.error("Error fetching leaderboard:", error);
-      setLeaderboard([]);
     }
   };
   
   useEffect(() => {
     fetchLeaderboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sortedLeaderboard = useMemo(() => {
@@ -234,7 +196,7 @@ else {
           CP Trivia
         </motion.h1>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-nh-muted sm:text-lg">
-          Ready for another challenge, <span className="text-nh-accent font-bold">{localStorage.getItem("username") || "Vedant"}</span>? 🚀 Generate a quiz and test your understanding.
+          Ready for another challenge, <span className="text-nh-accent font-bold">{user?.username || ""}</span>? 🚀 Generate a quiz and test your understanding.
         </p>
       </header>
 
@@ -358,11 +320,11 @@ else {
             </div>
 
             <div className="mt-10 flex justify-center gap-4 relative z-10">
-              {typeof window !== "undefined" && localStorage.getItem("token") && (
+              {user && (
                 <button
                   type="button"
                   onClick={() => saveLeaderboard()}
-                  className="nh-btn nh-btn-primary px-8 text-sm py-3"
+                  className="nh-btn nh-btn-primary px-8 py-3.5 text-base shadow-md select-none hover:scale-105 active:scale-95 transition-all"
                 >
                   Save score to server
                 </button>

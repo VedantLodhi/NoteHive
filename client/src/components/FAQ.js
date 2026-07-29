@@ -1,15 +1,55 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import "../css/FAQ.css"; // Import styling
 
 const FAQ = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const location = useLocation();
+  const faqRef = useRef(null);
 
   const toggleFAQ = () => {
     setIsOpen(!isOpen);
   };
 
+  // Close FAQ on Escape key or Route changes
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
+
+  // Click outside to close FAQ popup
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (faqRef.current && !faqRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen]);
+
+  // Close on global close events
+  useEffect(() => {
+    const handleCloseMenus = () => setIsOpen(false);
+    window.addEventListener("close-floating-menus", handleCloseMenus);
+    return () => window.removeEventListener("close-floating-menus", handleCloseMenus);
+  }, []);
+
   return (
-    <div className="faq-container">
+    <div className="faq-container" ref={faqRef}>
       {/* Floating Button */}
       <button type="button" className="faq-button" onClick={toggleFAQ} aria-label="Open help and FAQ">
         ?
@@ -17,7 +57,7 @@ const FAQ = () => {
 
       {/* FAQ Popup */}
       {isOpen && (
-        <div className="faq-popup">
+        <div className="faq-popup animate-fade-in">
           <div className="faq-header">
             <h3>Frequently Asked Questions</h3>
             <button type="button" className="close-btn" onClick={toggleFAQ} aria-label="Close FAQ">

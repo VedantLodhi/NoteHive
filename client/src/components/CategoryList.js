@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { axiosInstance } from '../axios';
 import { Link } from 'react-router-dom';
+import API from '../api';
 
 const CategoryList = () => {
   const [categories, setCategories] = useState([]);
@@ -8,7 +8,7 @@ const CategoryList = () => {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await axiosInstance.get('/categories');
+        const response = await API.get('/categories');
         setCategories(response.data);
       } catch (error) {
         console.error('Error fetching categories:', error);

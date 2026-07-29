@@ -1,8 +1,6 @@
 .faq-container {
-  position: fixed;
-  bottom: 1.25rem;
-  right: 1.25rem;
-  z-index: 1000;
+  position: relative;
+  z-index: 35;
 }
 
 .faq-button {
@@ -31,9 +29,9 @@
 }
 
 .faq-popup {
-  position: fixed;
-  bottom: 5.5rem;
-  right: 1.25rem;
+  position: absolute;
+  bottom: 4rem;
+  right: 0;
   width: min(22rem, calc(100vw - 2.5rem));
   max-height: min(70vh, 28rem);
   display: flex;
@@ -117,13 +115,8 @@
 }
 
 @media (max-width: 480px) {
-  .faq-container {
-    bottom: 1rem;
-    right: 1rem;
-  }
-
   .faq-popup {
-    right: 1rem;
-    bottom: 5rem;
+    bottom: 3.5rem;
+    right: 0;
   }
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
+import { useAuth } from "../context/ContextAuth";
 import {
   FaStickyNote,
   FaFileAlt,
@@ -58,6 +59,7 @@ const getActivityColorClass = (type) => {
 };
 
 const Home = () => {
+  const { user } = useAuth();
   const [notesCount, setNotesCount] = useState(0);
   const [docsCount, setDocsCount] = useState(0);
   const [sessionsCount, setSessionsCount] = useState(0);
@@ -70,9 +72,8 @@ const Home = () => {
   // Fetch real counts if logged in, fallback to beautiful defaults otherwise
   useEffect(() => {
     const fetchStats = async () => {
-      const token = localStorage.getItem("token");
-      const username = localStorage.getItem("username");
-      if (!token || !username) {
+      const token = localStorage.getItem("accessToken");
+      if (!token || !user) {
         setNotesCount(0);
         setDocsCount(0);
         setSessionsCount(0);
@@ -113,7 +114,7 @@ const Home = () => {
     };
 
     fetchStats();
-  }, []);
+  }, [user]);
 
   // Custom animation hook inline helper
   const useAnimatedValue = (target, trigger) => {
@@ -161,15 +162,7 @@ const Home = () => {
     return "Good Evening";
   };
 
-  const storedUser = localStorage.getItem("user");
-  let user = null;
-  try {
-    user = storedUser ? JSON.parse(storedUser) : null;
-  } catch (e) {
-    console.error("Error parsing user from localStorage:", e);
-  }
-  const username = localStorage.getItem("username");
-  const displayName = user?.name || user?.username || username || null;
+  const displayName = user?.username || null;
 
   // Spotlight mouse calculate helper
   const handleMouseMove = (e) => {
@@ -203,10 +196,10 @@ const Home = () => {
               ) : (
                 <>
                   <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-nh-text leading-[1.1]">
-                    Welcome to NoteHive 👋
+                    Ready for another challenge?
                   </h1>
                   <p className="text-sm sm:text-base text-nh-muted max-w-2xl leading-relaxed">
-                    Ready to explore your knowledge workspace?
+                    Sign in to personalize your workspace.
                   </p>
                 </>
               )}

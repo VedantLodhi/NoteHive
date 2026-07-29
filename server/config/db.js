@@ -40,6 +40,21 @@ const connectDB = async () => {
 
     db = client.db();
 
+    // Create TTL Index for OTPs and Rate Limits
+    try {
+      await db.collection("otps").createIndex(
+        { expiresAt: 1 },
+        { expireAfterSeconds: 0 }
+      );
+      await db.collection("otpRateLimits").createIndex(
+        { createdAt: 1 },
+        { expireAfterSeconds: 600 }
+      );
+      console.log("✅ MongoDB TTL Indexes Initialized Successfully");
+    } catch (idxError) {
+      console.warn("⚠️ Warning initializing DB indexes:", idxError.message);
+    }
+
     // Mongoose connection
     mongoose.set("strictQuery", true);
 

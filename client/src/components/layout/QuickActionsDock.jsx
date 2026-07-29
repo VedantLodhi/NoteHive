@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaPlus, FaStickyNote, FaBrain, FaPuzzlePiece, FaTimes } from "react-icons/fa";
 
@@ -8,7 +8,9 @@ const QuickActionsDock = () => {
   const navigate = useNavigate();
   const dockRef = useRef(null);
 
-  // Close floating drawer on Escape
+  const location = useLocation();
+
+  // Close floating drawer on Escape or Route changes
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
@@ -20,6 +22,17 @@ const QuickActionsDock = () => {
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
+
+  // Close on global event triggers
+  useEffect(() => {
+    const handleCloseMenus = () => setIsOpen(false);
+    window.addEventListener("close-floating-menus", handleCloseMenus);
+    return () => window.removeEventListener("close-floating-menus", handleCloseMenus);
+  }, []);
 
   // Click outside listener to auto-close drawer
   useEffect(() => {
@@ -66,7 +79,7 @@ const QuickActionsDock = () => {
   return (
     <div
       ref={dockRef}
-      className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3 select-none"
+      className="relative z-35 flex flex-col items-end gap-3 select-none"
       role="region"
       aria-label="Quick Actions Dock"
     >

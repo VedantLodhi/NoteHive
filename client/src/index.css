@@ -434,3 +434,25 @@ body.dark {
     width: 100vw !important;
   }
 }
+
+/* Standardized Layering Z-Index System Utilities */
+@layer utilities {
+  .z-toast {
+    z-index: 70 !important;
+  }
+  .z-modal {
+    z-index: 60 !important;
+  }
+  .z-overlay {
+    z-index: 50 !important;
+  }
+  .z-floating {
+    z-index: 40 !important;
+  }
+  .z-drawer {
+    z-index: 30 !important;
+  }
+  .z-sticky {
+    z-index: 20 !important;
+  }
+}

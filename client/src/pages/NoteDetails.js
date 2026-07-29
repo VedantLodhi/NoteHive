@@ -1,25 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import API from "../api";
 import PageLayout from "../components/layout/PageLayout";
+import { useAuth } from "../context/ContextAuth";
+import * as notesService from "../services/notesService";
 
 const NoteDetails = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [note, setNote] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchNote = async () => {
       try {
-        const token = localStorage.getItem("token");
-        if (!token) {
+        if (!user) {
           setLoading(false);
           return;
         }
 
-        const res = await API.get(`notes/${id}`);
-        if (res.data && res.data.note) {
-          setNote(res.data.note);
+        const data = await notesService.getNoteById(id);
+        if (data && data.note) {
+          setNote(data.note);
         }
       } catch (error) {
         console.error("Error fetching note:", error.response?.data || error.message);
@@ -29,7 +30,7 @@ const NoteDetails = () => {
     };
 
     fetchNote();
-  }, [id]);
+  }, [id, user]);
 
   if (loading) {
     return (
@@ -40,12 +41,11 @@ const NoteDetails = () => {
   }
 
   if (!note) {
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     return (
       <PageLayout title="Note unavailable">
         <div className="nh-card rounded-nh-lg px-6 py-10 text-center">
           <p className="text-nh-danger font-medium">
-            {token ? "This note could not be found, or you do not have access." : "Please sign in to view this note."}
+            {user ? "This note could not be found, or you do not have access." : "Please sign in to view this note."}
           </p>
         </div>
       </PageLayout>

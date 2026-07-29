@@ -48,9 +48,10 @@ const CommandPalette = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Autofocus input on open
+  // Autofocus input on open and collapse active floating menus
   useEffect(() => {
     if (isOpen) {
+      window.dispatchEvent(new Event("close-floating-menus"));
       setQuery("");
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 50);

@@ -88,7 +88,7 @@ export const streamSessionQuestion = async (
   signal
 ) => {
   try {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem("accessToken");
     const origin = getApiOrigin() || "";
     const url = `${origin ? origin + "/api" : "/api"}/chat/session/${sessionId}/stream`;
 

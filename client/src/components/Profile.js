@@ -1,17 +1,11 @@
 import React, { useState, useEffect } from "react";
 import "../css/Profile.css";
 import PageLayout from "./layout/PageLayout";
+import { useAuth } from "../context/ContextAuth";
 
 const Profile = () => {
-  const [user, setUser] = useState({
-    name: "",
-    email: "",
-    bio: "",
-    profilePic: "",
-    phone: "",
-    location: "",
-  });
-
+  const { user, updateProfile } = useAuth();
+  const [error, setError] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [newBio, setNewBio] = useState("");
   const [newProfilePic, setNewProfilePic] = useState(null);
@@ -19,44 +13,27 @@ const Profile = () => {
   const [newLocation, setNewLocation] = useState("");
 
   useEffect(() => {
-    const storedUsername = localStorage.getItem("username") || "Your Name";
-    const storedEmail = localStorage.getItem("email") || "your.email@example.com";
-    const storedBio = localStorage.getItem("bio") || "Write your bio here...";
-    const storedProfilePic = localStorage.getItem("profilePic") || "https://via.placeholder.com/150";
-    const storedPhone = localStorage.getItem("phone") || "Enter your phone number";
-    const storedLocation = localStorage.getItem("location") || "Enter your location";
-
-    setUser({
-      name: storedUsername,
-      email: storedEmail,
-      bio: storedBio,
-      profilePic: storedProfilePic,
-      phone: storedPhone,
-      location: storedLocation,
-    });
-
-    setNewBio(storedBio);
-    setNewPhone(storedPhone);
-    setNewLocation(storedLocation);
-  }, []);
-
-  const handleSave = () => {
-    localStorage.setItem("bio", newBio);
-    localStorage.setItem("phone", newPhone);
-    localStorage.setItem("location", newLocation);
-    if (newProfilePic) {
-      localStorage.setItem("profilePic", newProfilePic);
+    if (!user) {
+      setError(true);
+      return;
     }
+    setNewBio(user.bio || "");
+    setNewPhone(user.phone || "");
+    setNewLocation(user.location || "");
+  }, [user]);
 
-    setUser({
-      ...user,
-      bio: newBio,
-      profilePic: newProfilePic || user.profilePic,
-      phone: newPhone,
-      location: newLocation,
-    });
-
-    setEditMode(false);
+  const handleSave = async () => {
+    try {
+      await updateProfile({
+        bio: newBio,
+        phone: newPhone,
+        location: newLocation,
+        profilePic: newProfilePic || user?.profilePic || ""
+      });
+      setEditMode(false);
+    } catch (e) {
+      console.error("Failed to update profile:", e);
+    }
   };
 
   const handleImageUpload = (e) => {
@@ -70,13 +47,38 @@ const Profile = () => {
     }
   };
 
+  if (error) {
+    return (
+      <PageLayout eyebrow="Account" title="Your profile" subtitle="Details are stored securely in the database.">
+        <div className="profile-container" style={{ minHeight: "auto", padding: 0 }}>
+          <div className="profile-card text-center p-8">
+            <h2 className="text-nh-danger">Unable to load profile.</h2>
+            <p className="text-nh-muted mt-2">No active authenticated session found. Please sign in again.</p>
+          </div>
+        </div>
+      </PageLayout>
+    );
+  }
+
+  if (!user) {
+    return (
+      <PageLayout eyebrow="Account" title="Your profile" subtitle="Details are stored securely in the database.">
+        <div className="profile-container" style={{ minHeight: "auto", padding: 0 }}>
+          <div className="profile-card text-center p-8">
+            <h2>Loading...</h2>
+          </div>
+        </div>
+      </PageLayout>
+    );
+  }
+
   return (
-    <PageLayout eyebrow="Account" title="Your profile" subtitle="Details are stored locally for this session and sidebar display.">
+    <PageLayout eyebrow="Account" title="Your profile" subtitle="Details are stored securely in the database.">
       <div className="profile-container" style={{ minHeight: "auto", padding: 0 }}>
         <div className="profile-card">
           <div className="profile-header">
-            <img src={newProfilePic || user.profilePic} alt="" className="profile-pic" />
-            <h2>{user.name}</h2>
+            <img src={newProfilePic || user.profilePic || "https://via.placeholder.com/150"} alt="" className="profile-pic" />
+            <h2>{user.username}</h2>
             <p className="email">{user.email}</p>
             <p className="tagline">{user.bio}</p>
           </div>

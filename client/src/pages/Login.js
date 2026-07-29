@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "../css/Login.css";
-import { apiUrl } from "../config/apiBase";
+import { useAuth } from "../context/ContextAuth";
+import * as authService from "../services/authService";
 
 const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -16,23 +18,15 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [showForm, setShowForm] = useState(true);
   const [step, setStep] = useState(1);
+  const [resendCountdown, setResendCountdown] = useState(0);
 
-  const apiEndpoints = {
-    initiateLogin:
-      role === "admin"
-        ? apiUrl("/admin/initiate-login")
-        : apiUrl("/api/auth/initiate-login"),
-
-    verifyLogin:
-      role === "admin"
-        ? apiUrl("/admin/verify-login")
-        : apiUrl("/api/auth/verify-login"),
-
-    resendOtp:
-      role === "admin"
-        ? apiUrl("/admin/resend-otp")
-        : apiUrl("/api/auth/resend-otp"),
-  };
+  useEffect(() => {
+    let timer;
+    if (resendCountdown > 0) {
+      timer = setTimeout(() => setResendCountdown(resendCountdown - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [resendCountdown]);
 
   const redirectPath =
     role === "admin" ? "/admin" : "/dashboard";
@@ -53,45 +47,24 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
     e.preventDefault();
 
     setIsLoading(true);
-    setMessage("");
+    setMessage("Sending OTP...");
 
     try {
-      const response = await fetch(
-        apiEndpoints.initiateLogin,
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify({
-            email: formData.email,
-            password: "login",
-          }),
-        }
-      );
-
-      const data = await response.json();
+      let data;
+      if (role === "admin") {
+        data = await authService.initiateAdminLogin(formData.email);
+      } else {
+        data = await authService.initiateLogin(formData.email);
+      }
 
       console.log(
         "Login Initiation Response:",
         data
       );
 
-      if (response.ok) {
-        setStep(2);
-
-        setMessage(
-          data.message ||
-            "OTP sent successfully"
-        );
-      } else {
-        setMessage(
-          data.message ||
-            "Login failed"
-        );
-      }
+      setStep(2);
+      setMessage(data.message || "OTP sent successfully.");
+      setResendCountdown(30);
     } catch (error) {
       console.log(
         "Login Initiation Error:",
@@ -99,7 +72,7 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
       );
 
       setMessage(
-        "Server error. Please try again."
+        error.response?.data?.message || "Unable to send OTP. Please try again."
       );
     } finally {
       setIsLoading(false);
@@ -115,83 +88,21 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
     setMessage("");
 
     try {
-      const response = await fetch(
-        apiEndpoints.verifyLogin,
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify({
-            email: formData.email,
-            otp,
-            password: formData.password,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      console.log(
-        "OTP Verification:",
-        data
-      );
-
-      if (response.ok) {
-        const tokenKey =
-          role === "admin"
-            ? "adminToken"
-            : "token";
-
-        const usernameKey =
-          role === "admin"
-            ? "adminUsername"
-            : "username";
-
-        localStorage.setItem(
-          tokenKey,
-          data.token
-        );
-
-        localStorage.setItem(
-          usernameKey,
-          data.username
-        );
-
-        localStorage.setItem(
-          "role",
-          data.role
-        );
-
-        if (role === "admin") {
-          setAdminUsername(data.username);
-        } else {
-          setUsername(data.username);
-        }
-
-        setMessage(
-          "Login successful!"
-        );
-
-        // Removed delay
-        navigate(redirectPath);
+      if (role === "admin") {
+        const data = await authService.verifyAdminLogin(formData.email, otp, formData.password);
+        localStorage.setItem("adminToken", data.token);
+        localStorage.setItem("adminUsername", data.username);
+        localStorage.setItem("role", data.role);
+        if (setAdminUsername) setAdminUsername(data.username);
       } else {
-        setMessage(
-          data.message ||
-            "OTP verification failed"
-        );
+        await login(formData.email, otp, formData.password);
       }
-    } catch (error) {
-      console.log(
-        "OTP Verify Error:",
-        error
-      );
 
-      setMessage(
-        "Server error. Try again."
-      );
+      setMessage("Login successful!");
+      navigate(redirectPath);
+    } catch (error) {
+      console.log("OTP Verify Error:", error);
+      setMessage(error.response?.data?.message || "OTP verification failed");
     } finally {
       setIsLoading(false);
     }
@@ -200,39 +111,22 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
   // RESEND OTP
 
   const resendOtp = async () => {
+    if (resendCountdown > 0) return;
     setIsLoading(true);
+    setMessage("Sending OTP...");
 
     try {
-      const response = await fetch(
-        apiEndpoints.resendOtp,
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify({
-            email: formData.email,
-          }),
-        }
-      );
-
-      const data =
-        await response.json();
-
-      if (response.ok) {
-        setMessage(
-          "OTP resent successfully"
-        );
+      if (role === "admin") {
+        await authService.resendAdminOtp(formData.email, "login");
       } else {
-        setMessage(data.message);
+        await authService.resendOtp(formData.email, "login");
       }
+
+      setMessage("OTP resent successfully.");
+      setResendCountdown(30);
     } catch (err) {
-      setMessage(
-        "Failed to resend OTP"
-      );
+      console.log("OTP Resend Error:", err);
+      setMessage(err.response?.data?.message || "Unable to send OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -348,25 +242,27 @@ const Login = ({ setUsername, setAdminUsername, role = "user" }) => {
                     : "Verify & Login"}
                 </button>
 
-                <div className="otp-actions">
-                  <button
-                    type="button"
-                    onClick={
-                      resendOtp
-                    }
-                  >
-                    Resend OTP
-                  </button>
+                 <div className="otp-actions">
+                   <button
+                     type="button"
+                     onClick={
+                       resendOtp
+                     }
+                     disabled={isLoading || resendCountdown > 0}
+                     className={resendCountdown > 0 ? "disabled-btn" : ""}
+                   >
+                     {resendCountdown > 0 ? `Resend OTP in ${resendCountdown}s` : "Resend OTP"}
+                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStep(1)
-                    }
-                  >
-                    Change Email
-                  </button>
-                </div>
+                   <button
+                     type="button"
+                     onClick={() =>
+                       setStep(1)
+                     }
+                   >
+                     Change Email
+                   </button>
+                 </div>
               </form>
             )}
 

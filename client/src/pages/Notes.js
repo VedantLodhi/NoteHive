@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import API from "../api";
 import PageLayout from "../components/layout/PageLayout";
+import { useAuth } from "../context/ContextAuth";
+import * as notesService from "../services/notesService";
 
 const Notes = () => {
+  const { user } = useAuth();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -57,15 +59,9 @@ const Notes = () => {
     setExtractedText("");
 
     try {
-      const response = await API.post("/upload-note", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      const data = await notesService.uploadNoteFile(formData);
 
-      const text =
-        response.data?.fullText ||
-        response.data?.preview;
+      const text = data?.fullText || data?.preview;
 
       if (text) {
         setExtractedText(text);
@@ -74,24 +70,18 @@ const Notes = () => {
           title: file.name.replace(/\.[^/.]+$/, ""),
           content: text,
           subject: "Uploaded Notes",
-          fileUrl: response.data.fileUrl,
-          originalFileName: response.data.fileName,
+          fileUrl: data.fileUrl,
+          originalFileName: data.fileName,
           isUploadedFile: true,
         };
 
         // Save in Mongo
-        await API.post(
-          "/notes",
-          newNote
-        );
+        await notesService.createNote(newNote);
 
         // Refresh notes
-        const notesResponse =
-          await API.get("/notes");
+        const notesResponse = await notesService.getNotes();
 
-        setNotes(
-          notesResponse.data
-        );
+        setNotes(notesResponse);
 
         setUploadResult(
           "File uploaded & saved successfully "
@@ -121,17 +111,14 @@ const Notes = () => {
   useEffect(() => {
     const fetchNotes = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const username = localStorage.getItem("username");
-
-        if (!token || !username) {
+        if (!user) {
           setError("Please log in to view your notes.");
           setLoading(false);
           return;
         }
 
-        const response = await API.get("/notes");
-        setNotes(response.data);
+        const data = await notesService.getNotes();
+        setNotes(data);
         setError("");
       } catch (err) {
         console.error("Error fetching notes:", err);
@@ -156,7 +143,7 @@ const Notes = () => {
     };
 
     fetchNotes();
-  }, []);
+  }, [user]);
 
   if (loading) {
     return (

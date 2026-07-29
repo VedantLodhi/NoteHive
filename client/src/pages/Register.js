@@ -1,15 +1,24 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import "../css/Register.css";
-import { apiUrl } from "../config/apiBase";
+import * as authService from "../services/authService";
 
-const Register = ({ setUsername, setEmail }) => {
+const Register = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ username: "", email: "", password: "" });
   const [otp, setOtp] = useState("");
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(1); // Step 1: Initial form, Step 2: OTP verification
+  const [resendCountdown, setResendCountdown] = useState(0);
+
+  useEffect(() => {
+    let timer;
+    if (resendCountdown > 0) {
+      timer = setTimeout(() => setResendCountdown(resendCountdown - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [resendCountdown]);
 
   // Handle input changes and update formData state
   const handleChange = (e) => {
@@ -25,27 +34,18 @@ const Register = ({ setUsername, setEmail }) => {
   const initiateRegistration = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setMessage("");
+    setMessage("Sending OTP...");
 
     try {
-      const response = await fetch(apiUrl("/api/auth/initiate-registration"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await response.json();
+      const data = await authService.initiateRegistration(formData);
       console.log("Registration Initiation Response:", data);
 
-      if (response.ok) {
-        setStep(2); // Move to OTP verification step
-        setMessage("OTP sent to your email. Please check and enter below.");
-      } else {
-        setMessage(data.message || "Registration initiation failed. Try again.");
-      }
+      setStep(2); // Move to OTP verification step
+      setMessage(data.message || "OTP sent successfully.");
+      setResendCountdown(30);
     } catch (error) {
       console.error("Registration Initiation Error:", error);
-      setMessage("Server error. Please try again later.");
+      setMessage(error.response?.data?.message || "Unable to send OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -58,45 +58,17 @@ const Register = ({ setUsername, setEmail }) => {
     setMessage("");
 
     try {
-      const response = await fetch(apiUrl("/api/auth/verify-registration"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: formData.email, otp }),
-      });
-
-      const data = await response.json();
+      const data = await authService.verifyRegistration(formData.email, otp);
       console.log("OTP Verification Response:", data);
 
-      if (response.ok) {
-        // Clear previous user data from localStorage
-        localStorage.removeItem("username");
-        localStorage.removeItem("email");
-        localStorage.removeItem("bio");
-        localStorage.removeItem("profilePic");
-        localStorage.removeItem("phone");
-        localStorage.removeItem("location");
+      setMessage("Registration successful! Redirecting to login...");
 
-        // Store new user data in localStorage
-        localStorage.setItem("username", data.username);
-        localStorage.setItem("email", formData.email);
-
-        // Update global state if functions are provided
-        if (setUsername) setUsername(data.username);
-        if (setEmail) setEmail(formData.email);
-
-        setMessage("Registration successful! Redirecting...");
-
-        setTimeout(() => {
-          navigate("/profile");  // Redirect to profile or home page
-          // Optionally, remove the following line if you don't want a full page reload.
-          window.location.reload();
-        }, 1500);
-      } else {
-        setMessage(data.message || "OTP verification failed. Try again.");
-      }
+      setTimeout(() => {
+        navigate("/login", { state: { email: formData.email } });
+      }, 1500);
     } catch (error) {
       console.error("OTP Verification Error:", error);
-      setMessage("Server error. Please try again later.");
+      setMessage(error.response?.data?.message || "Server error. Please try again later.");
     } finally {
       setIsLoading(false);
     }
@@ -104,27 +76,19 @@ const Register = ({ setUsername, setEmail }) => {
 
   // Request OTP resend
   const resendOtp = async () => {
+    if (resendCountdown > 0) return;
     setIsLoading(true);
-    setMessage("");
+    setMessage("Sending OTP...");
 
     try {
-      const response = await fetch(apiUrl("/api/auth/resend-otp"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: formData.email, purpose: "registration" }),
-      });
-
-      const data = await response.json();
+      const data = await authService.resendOtp(formData.email, "registration");
       console.log("Resend OTP Response:", data);
 
-      if (response.ok) {
-        setMessage("OTP resent to your email. Please check and enter below.");
-      } else {
-        setMessage(data.message || "Failed to resend OTP. Try again.");
-      }
+      setMessage("OTP resent successfully.");
+      setResendCountdown(30);
     } catch (error) {
       console.error("Resend OTP Error:", error);
-      setMessage("Server error. Please try again later.");
+      setMessage(error.response?.data?.message || "Unable to send OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -210,9 +174,9 @@ const Register = ({ setUsername, setEmail }) => {
               type="button" 
               className="text-btn" 
               onClick={resendOtp} 
-              disabled={isLoading}
+              disabled={isLoading || resendCountdown > 0}
             >
-              Resend OTP
+              {resendCountdown > 0 ? `Resend OTP in ${resendCountdown}s` : "Resend OTP"}
             </button>
             <button 
               type="button" 

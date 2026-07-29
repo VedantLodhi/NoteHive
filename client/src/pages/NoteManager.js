@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { Editor } from "@tinymce/tinymce-react";
 import { useNavigate } from "react-router-dom";
-import API from "../api";
 import PageLayout from "../components/layout/PageLayout";
+import { useAuth } from "../context/ContextAuth";
+import * as notesService from "../services/notesService";
 
 const NoteManager = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState({ title: "", subject: "", content: "" });
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [error, setError] = useState("");
 
-  const token = localStorage.getItem("token");
-
   useEffect(() => {
-    if (!token) {
+    if (!user) {
       setError("Please log in to access notes.");
       setLoading(false);
       return;
@@ -23,8 +23,8 @@ const NoteManager = () => {
 
     const fetchNotes = async () => {
       try {
-        const response = await API.get("notes");
-        setNotes(response.data);
+        const data = await notesService.getNotes();
+        setNotes(data);
         setError("");
       } catch (err) {
         console.error("Error fetching notes:", err);
@@ -43,10 +43,10 @@ const NoteManager = () => {
     };
 
     fetchNotes();
-  }, [token]);
+  }, [user]);
 
   const saveNote = async () => {
-    if (!token) {
+    if (!user) {
       setError("Please log in to save notes.");
       return;
     }
@@ -60,18 +60,18 @@ const NoteManager = () => {
 
     try {
       if (editingNoteId) {
-        const response = await API.put(`notes/${editingNoteId}`, {
+        const data = await notesService.updateNote(editingNoteId, {
           ...note,
           content: cleanedContent,
         });
-        const updatedNote = response.data.note;
+        const updatedNote = data.note;
         setNotes((prev) => prev.map((n) => (n._id === editingNoteId ? updatedNote : n)));
       } else {
-        const response = await API.post("notes", {
+        const data = await notesService.createNote({
           ...note,
           content: cleanedContent,
         });
-        setNotes((prev) => [response.data.note, ...prev]);
+        setNotes((prev) => [data.note, ...prev]);
       }
 
       setNote({ title: "", subject: "", content: "" });
@@ -100,13 +100,13 @@ const NoteManager = () => {
   };
 
   const deleteNote = async (id) => {
-    if (!token) {
+    if (!user) {
       setError("Please log in to delete notes.");
       return;
     }
 
     try {
-      await API.delete(`notes/${id}`);
+      await notesService.deleteNote(id);
       setNotes((prev) => prev.filter((n) => n._id !== id));
       setError("");
     } catch (err) {

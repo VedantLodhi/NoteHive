@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink as RouterNavLink, useNavigate, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "../context/ContextAuth";
 import {
   FaBars,
   FaTimes,
@@ -25,25 +26,15 @@ const navLinkClass = ({ isActive }) =>
       : "text-nh-muted hover:text-nh-text hover:bg-nh-surface-2/60 border-l-4 border-transparent hover:translate-x-1",
   ].join(" ");
 
-const Dashboard1 = ({ username: appUsername } = {}) => {
+const Dashboard1 = () => {
+  const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
-  const [username, setUsername] = useState(localStorage.getItem("username") || "");
-  const [role, setRole] = useState("");
-  const [profilePic, setProfilePic] = useState(
-    localStorage.getItem("profilePic") || "https://via.placeholder.com/150"
-  );
+  const username = user?.username || "";
+  const role = user?.role || "";
+  const profilePic = user?.profilePic || "https://via.placeholder.com/150";
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const storedRole = localStorage.getItem("role")?.trim().toLowerCase();
-    setRole(storedRole || "");
-  }, []);
-
-  useEffect(() => {
-    if (appUsername) setUsername(appUsername);
-  }, [appUsername]);
 
   useEffect(() => {
     document.body.classList.toggle("dark", darkMode);
@@ -53,13 +44,9 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
   const toggleMenu = () => setMenuOpen((o) => !o);
   const toggleDarkMode = () => setDarkMode((prev) => !prev);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    setUsername("");
-    setRole("");
-    setProfilePic("https://via.placeholder.com/150");
+  const handleLogout = async () => {
+    await logout();
     navigate("/login");
-    window.location.reload();
   };
 
   const closeMobileMenu = () => setMenuOpen(false);
@@ -113,18 +100,24 @@ const Dashboard1 = ({ username: appUsername } = {}) => {
             <FaInfoCircle className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
             About
           </RouterNavLink>
-          <RouterNavLink to="notes" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaStickyNote className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
-            Notes
-          </RouterNavLink>
-          <RouterNavLink to="cp-trivia" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaPuzzlePiece className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
-            Trivia &amp; Quiz
-          </RouterNavLink>
-          <RouterNavLink to="ai-workspace" className={({ isActive }) => navLinkClass({ isActive })}>
-            <FaBrain className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
-            AI Workspace
-          </RouterNavLink>
+          {username && (
+            <RouterNavLink to="notes" className={({ isActive }) => navLinkClass({ isActive })}>
+              <FaStickyNote className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
+              Notes
+            </RouterNavLink>
+          )}
+          {username && (
+            <RouterNavLink to="cp-trivia" className={({ isActive }) => navLinkClass({ isActive })}>
+              <FaPuzzlePiece className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
+              Trivia &amp; Quiz
+            </RouterNavLink>
+          )}
+          {username && (
+            <RouterNavLink to="ai-workspace" className={({ isActive }) => navLinkClass({ isActive })}>
+              <FaBrain className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />
+              AI Workspace
+            </RouterNavLink>
+          )}
           {username && (
             <RouterNavLink to="/profile" className={({ isActive }) => navLinkClass({ isActive })}>
               <FaUser className="text-lg opacity-85 group-hover:opacity-100 transition-opacity duration-200" aria-hidden />

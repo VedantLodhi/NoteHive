@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/ContextAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FaBrain,
@@ -201,7 +202,7 @@ const parseInlineFormatting = (text, onSourceClick, sources = []) => {
 };
 
 const AIWorkspace = () => {
-  const token = localStorage.getItem("token");
+  const { user } = useAuth();
 
   const [documents, setDocuments] = useState([]);
   const [selectedDoc, setSelectedDoc] = useState(null);
@@ -303,6 +304,12 @@ const AIWorkspace = () => {
   const [citationsDrawerOpen, setCitationsDrawerOpen] = useState(false);
   const [activeDrawerSources, setActiveDrawerSources] = useState([]);
   const [expandedSnippetIndexes, setExpandedSnippetIndexes] = useState({});
+
+  useEffect(() => {
+    if (settingsOpen || citationsDrawerOpen) {
+      window.dispatchEvent(new Event("close-floating-menus"));
+    }
+  }, [settingsOpen, citationsDrawerOpen]);
 
   const messagesEndRef = useRef(null);
   const chatContainerRef = useRef(null);
@@ -994,7 +1001,7 @@ const AIWorkspace = () => {
 
 
 
-  if (!token) {
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
@@ -1107,7 +1114,7 @@ const AIWorkspace = () => {
               <span className="text-xs font-bold uppercase tracking-[0.2em]">NoteHive Intelligent Labs</span>
             </div>
             <h2 className="font-display text-4xl md:text-5xl text-nh-text">
-              Welcome back, <span className="text-nh-accent font-bold">{localStorage.getItem("username") || "Vedant"}</span> 👋
+              Welcome back, <span className="text-nh-accent font-bold">{user?.username || ""}</span> 👋
             </h2>
             <p className="text-base text-nh-muted max-w-3xl leading-relaxed">
               Explore your ingested academic source documents and interact with your custom knowledge base inside a premium study RAG workspace.

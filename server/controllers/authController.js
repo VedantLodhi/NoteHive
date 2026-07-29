@@ -4,13 +4,23 @@ const { getDB } = require("../config/db")
 const { ObjectId } = require("mongodb")
 const { generateOTP, storeOTP, verifyOTP, sendOTPEmail } = require("../utils/otpUtils")
 
-// Generate JWT Token
-const generateToken = (id, role) => {
+// Generate JWT Access Token (short-lived)
+const generateAccessToken = (id, role) => {
   if (!process.env.JWT_SECRET) {
     console.error("JWT_SECRET environment variable is not set")
     throw new Error("Server configuration error")
   }
-  return jwt.sign({ id: id.toString(), role }, process.env.JWT_SECRET, { expiresIn: "7d" })
+  return jwt.sign({ id: id.toString(), role }, process.env.JWT_SECRET, { expiresIn: "15m" })
+}
+
+// Generate JWT Refresh Token (long-lived)
+const generateRefreshToken = (id, role) => {
+  if (!process.env.JWT_SECRET) {
+    console.error("JWT_SECRET environment variable is not set")
+    throw new Error("Server configuration error")
+  }
+  const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
+  return jwt.sign({ id: id.toString(), role }, secret, { expiresIn: "7d" })
 }
 
 // Initiate Registration with OTP
@@ -234,13 +244,15 @@ const verifyLoginOTP = async (req, res) => {
           { $set: { loggedIn: true } }
         )
     
-        const token = generateToken(user._id, user.role)
+        const accessToken = generateAccessToken(user._id, user.role)
+        const refreshToken = generateRefreshToken(user._id, user.role)
     
         return res.status(200).json({
           message: "Login successful!",
           username: user.username,
           role: user.role,
-          token,
+          accessToken,
+          refreshToken,
         })
       } catch (error) {
         console.error("OTP verification error:", error)
@@ -256,13 +268,15 @@ const verifyLoginOTP = async (req, res) => {
     await usersCollection.updateOne({ email }, { $set: { loggedIn: true } })
 
     // Generate token
-    const token = generateToken(user._id, user.role)
+    const accessToken = generateAccessToken(user._id, user.role)
+    const refreshToken = generateRefreshToken(user._id, user.role)
 
     return res.status(200).json({
       message: "Login successful!",
       username: user.username,
       role: user.role,
-      token,
+      accessToken,
+      refreshToken,
     })
   } catch (error) {
     console.error("OTP verification error:", error)
@@ -326,13 +340,15 @@ const login = async (req, res) => {
 
     await usersCollection.updateOne({ email }, { $set: { loggedIn: true } })
 
-    const token = generateToken(user._id, user.role)
+    const accessToken = generateAccessToken(user._id, user.role)
+    const refreshToken = generateRefreshToken(user._id, user.role)
 
     return res.status(200).json({
       message: "Login successful!",
       username: user.username,
       role: user.role,
-      token,
+      accessToken,
+      refreshToken,
     })
   } catch (error) {
     console.error("Login Error:", error)
@@ -410,6 +426,101 @@ const resendOTP = async (req, res) => {
   }
 }
 
+// Get Session User Details
+const getMe = async (req, res) => {
+  try {
+    return res.status(200).json({
+      id: req.user._id.toString(),
+      username: req.user.username,
+      email: req.user.email,
+      role: req.user.role,
+      bio: req.user.bio || "",
+      profilePic: req.user.profilePic || "",
+      phone: req.user.phone || "",
+      location: req.user.location || ""
+    });
+  } catch (error) {
+    return res.status(500).json({ message: "Failed to get session user details.", error: error.message });
+  }
+};
+
+// Refresh Access Token
+const refreshSession = async (req, res) => {
+  const { refreshToken } = req.body;
+
+  if (!refreshToken) {
+    return res.status(400).json({ message: "Refresh token is required." });
+  }
+
+  try {
+    const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+    const decoded = jwt.verify(refreshToken, secret);
+
+    if (!decoded || !decoded.id) {
+      return res.status(401).json({ message: "Invalid refresh token." });
+    }
+
+    const db = getDB();
+    if (!db) return res.status(500).json({ message: "Database connection error." });
+
+    const usersCollection = db.collection("users");
+    const user = await usersCollection.findOne({ _id: new ObjectId(decoded.id) });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+    const newAccessToken = generateAccessToken(user._id, user.role);
+    const newRefreshToken = generateRefreshToken(user._id, user.role);
+
+    return res.status(200).json({
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+    });
+  } catch (error) {
+    console.error("Refresh session error:", error);
+    return res.status(401).json({ message: "Invalid or expired refresh token." });
+  }
+};
+
+// Update User Profile
+const updateProfile = async (req, res) => {
+  const { bio, phone, location, profilePic } = req.body;
+
+  try {
+    const db = getDB();
+    if (!db) return res.status(500).json({ message: "Database connection error." });
+
+    const usersCollection = db.collection("users");
+    const userId = new ObjectId(req.user._id);
+
+    const updateFields = {};
+    if (bio !== undefined) updateFields.bio = bio;
+    if (phone !== undefined) updateFields.phone = phone;
+    if (location !== undefined) updateFields.location = location;
+    if (profilePic !== undefined) updateFields.profilePic = profilePic;
+
+    await usersCollection.updateOne({ _id: userId }, { $set: updateFields });
+
+    return res.status(200).json({
+      message: "Profile updated successfully.",
+      user: {
+        id: req.user._id.toString(),
+        username: req.user.username,
+        email: req.user.email,
+        role: req.user.role,
+        bio: bio !== undefined ? bio : (req.user.bio || ""),
+        profilePic: profilePic !== undefined ? profilePic : (req.user.profilePic || ""),
+        phone: phone !== undefined ? phone : (req.user.phone || ""),
+        location: location !== undefined ? location : (req.user.location || "")
+      }
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+    return res.status(500).json({ message: "Failed to update profile.", error: error.message });
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -419,4 +530,7 @@ module.exports = {
   initiateLogin,
   verifyLoginOTP,
   resendOTP,
+  getMe,
+  refreshSession,
+  updateProfile,
 }

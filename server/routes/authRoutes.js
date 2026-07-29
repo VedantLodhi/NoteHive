@@ -9,15 +9,24 @@ const {
   initiateLogin,
   verifyLoginOTP,
   resendOTP,
+  getMe,
+  refreshSession,
+  updateProfile,
 } = require("../controllers/authController")
 const { authenticate } = require("../middlewares/authMiddleware")
+const { otpRateLimiter } = require("../middlewares/otpRateLimiter")
 
 // OTP-based authentication routes
-router.post("/initiate-registration", initiateRegistration)
+router.post("/initiate-registration", otpRateLimiter, initiateRegistration)
 router.post("/verify-registration", verifyRegistrationOTP)
-router.post("/initiate-login", initiateLogin)
+router.post("/initiate-login", otpRateLimiter, initiateLogin)
 router.post("/verify-login", verifyLoginOTP)
-router.post("/resend-otp", resendOTP)
+router.post("/resend-otp", otpRateLimiter, resendOTP)
+
+// Session & Profile routes
+router.get("/me", authenticate, getMe)
+router.post("/refresh", refreshSession)
+router.put("/profile", authenticate, updateProfile)
 
 // Original authentication routes (kept for backward compatibility)
 router.post("/register", register)
