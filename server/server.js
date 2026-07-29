@@ -14,7 +14,7 @@ const { connectDB } = require("./config/db");
 const env = require("./config/env");
 const errorMiddleware = require("./middlewares/errorMiddleware");
 
-// Self-invoking startup validation block
+// Self-invoking startup validation block with connection retry loop
 (async () => {
   try {
     const ProviderFactory = require("./providers/ProviderFactory");
@@ -27,34 +27,49 @@ const errorMiddleware = require("./middlewares/errorMiddleware");
     const providerClassName = provider.constructor.name;
     const providerName = provider.getProviderName();
 
-    // Verify Ollama server and models
-    const response = await fetch(`${env.OLLAMA_BASE_URL}/api/tags`);
-    if (!response.ok) {
-      throw new Error(`Failed to communicate with Ollama server. Status: ${response.status}`);
-    }
-    const data = await response.json();
-    const installedModels = (data.models || []).map(m => m.name);
-    
-    // Verify generation model
     const primaryModel = env.OLLAMA_PRIMARY_MODEL;
-    const modelExists = installedModels.some(m => m === primaryModel || m.split(":")[0] === primaryModel || primaryModel.split(":")[0] === m);
-    if (!modelExists) {
-      console.error(`\nProvider: Ollama\n\nConfigured Model:\n${primaryModel}\n\nInstalled Models:\n${installedModels.join(", ") || "None"}\n\nStartup aborted.\n\nGeneration model "${primaryModel}" is not installed.\n\nRun:\n\nollama pull ${primaryModel}\n`);
-      process.exit(1);
+    const embedModel = env.OLLAMA_EMBEDDING_MODEL;
+
+    // Retry loop for verifying Ollama models on startup
+    let installedModels = [];
+    const maxRetries = 60; // 5 minutes max wait time
+    for (let i = 1; i <= maxRetries; i++) {
+      try {
+        console.log(`[STARTUP] [Try ${i}/${maxRetries}] Checking connection to Ollama at ${env.OLLAMA_BASE_URL}...`);
+        const response = await fetch(`${env.OLLAMA_BASE_URL}/api/tags`);
+        if (response.ok) {
+          const data = await response.json();
+          installedModels = (data.models || []).map(m => m.name);
+          
+          const modelExists = installedModels.some(m => m === primaryModel || m.split(":")[0] === primaryModel || primaryModel.split(":")[0] === m);
+          const embedModelExists = installedModels.some(m => m === embedModel || m.split(":")[0] === embedModel || embedModel.split(":")[0] === m);
+          
+          if (modelExists && embedModelExists) {
+            console.log(`[STARTUP] Ollama models verified: "${primaryModel}" and "${embedModel}".`);
+            break;
+          } else {
+            console.warn(`[STARTUP] Models not ready yet. Configured: generation="${primaryModel}", embedding="${embedModel}". Installed: [${installedModels.join(", ") || "None"}].`);
+          }
+        } else {
+          console.warn(`[STARTUP] Ollama tags endpoint returned status: ${response.status}`);
+        }
+      } catch (err) {
+        console.warn(`[STARTUP] Could not reach Ollama: ${err.message}`);
+      }
+      
+      if (i === maxRetries) {
+        console.error(`\n[STARTUP] FATAL: Failed to verify Ollama models after ${maxRetries} attempts. Configured models generation="${primaryModel}", embedding="${embedModel}" must be pulled.\n`);
+        process.exit(1);
+      }
+      
+      // Wait 5 seconds before retrying
+      await new Promise(resolve => setTimeout(resolve, 5000));
     }
 
-    // Verify embedding model
     const EmbeddingProviderFactory = require("./providers/EmbeddingProviderFactory");
     const embeddingProviderInstance = EmbeddingProviderFactory.getProvider();
     if (!embeddingProviderInstance) {
       throw new Error("Active embedding provider could not be resolved.");
-    }
-    
-    const embedModel = env.OLLAMA_EMBEDDING_MODEL;
-    const embedModelExists = installedModels.some(m => m === embedModel || m.split(":")[0] === embedModel || embedModel.split(":")[0] === m);
-    if (!embedModelExists) {
-      console.error(`\nEmbedding Provider: Ollama\n\nConfigured Model:\n${embedModel}\n\nInstalled Models:\n${installedModels.join(", ") || "None"}\n\nStartup aborted.\n\nEmbedding model "${embedModel}" is not installed.\n\nRun:\n\nollama pull ${embedModel}\n`);
-      process.exit(1);
     }
     
     // Warm the primary generation model asynchronously at boot
@@ -187,6 +202,23 @@ app.use("/api", documentRoutes);
 app.use("/api", chatRoutes);
 app.use("/api", dashboardRoutes);
 
+// Health check endpoints
+app.get("/health", (req, res) => {
+  const mongoose = require("mongoose");
+  const dbState = mongoose.connection.readyState;
+  const isDbConnected = dbState === 1;
+
+  res.status(isDbConnected ? 200 : 500).json({
+    status: isDbConnected ? "healthy" : "unhealthy",
+    database: isDbConnected ? "connected" : "disconnected",
+    timestamp: new Date()
+  });
+});
+
+app.get("/api/health", (req, res) => {
+  res.redirect("/health");
+});
+
 // Root route
 app.get("/", (req, res) => {
   res.json({
@@ -198,6 +230,7 @@ app.get("/", (req, res) => {
 app.use(errorMiddleware);
 
 // Start server
+let server;
 const startServer = async () => {
   try {
     await connectDB();
@@ -206,7 +239,7 @@ const startServer = async () => {
 
     const PORT = process.env.PORT || 5000;
 
-    app.listen(PORT, () => {
+    server = app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
     });
 
@@ -215,5 +248,27 @@ const startServer = async () => {
     process.exit(1);
   }
 };
+
+// Graceful shutdown handler
+const gracefulShutdown = async (signal) => {
+  console.log(`[SHUTDOWN] Received ${signal}. Starting graceful shutdown...`);
+  if (server) {
+    server.close(() => {
+      console.log("[SHUTDOWN] HTTP server closed.");
+    });
+  }
+  try {
+    const mongoose = require("mongoose");
+    await mongoose.connection.close();
+    console.log("[SHUTDOWN] MongoDB connection closed.");
+    process.exit(0);
+  } catch (err) {
+    console.error("[SHUTDOWN] Error during database shutdown:", err);
+    process.exit(1);
+  }
+};
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 startServer();

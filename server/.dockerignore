@@ -1,0 +1,17 @@
+node_modules
+npm-debug.log
+.env
+.env.local
+.env.development
+.env.production
+.env.*.local
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose*
+tests
+*.pdf
+valid_file_no_ext
+uploads/*
+!uploads/.gitkeep
