@@ -119,10 +119,12 @@ API.interceptors.response.use(
         isRefreshing = false;
         processQueue(refreshError, null);
         
-        // Clear tokens and dispatch logout event to clear context state
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        window.dispatchEvent(new Event("auth-logout"));
+        const status = refreshError.response?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem("accessToken");
+          localStorage.removeItem("refreshToken");
+          window.dispatchEvent(new Event("auth-logout"));
+        }
         
         return Promise.reject(refreshError);
       }

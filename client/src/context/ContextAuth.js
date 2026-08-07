@@ -26,8 +26,14 @@ export const AuthProvider = ({ children }) => {
         setToken(storedAccessToken);
       } catch (err) {
         console.error("[AUTH-CONTEXT] Failed to restore session on startup:", err);
-        // Clean up session if token is invalid/expired and refresh also fails
-        handleCleanLogout();
+        const status = err.response?.status;
+        if (status === 401 || status === 403) {
+          handleCleanLogout();
+        } else {
+          console.warn(
+            "[AUTH] Session restore skipped due to temporary server/network issue."
+          );
+        }
       } finally {
         setLoading(false);
       }
