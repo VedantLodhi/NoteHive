@@ -16,27 +16,59 @@ const validatePositiveNumeric = (name, val, expectedStr) => {
   return num;
 };
 
-// 1. Validate Ollama Configuration
-const ollamaBaseUrl = process.env.OLLAMA_BASE_URL;
-if (!ollamaBaseUrl) {
-  errors.push("Configuration Error\nOLLAMA_BASE_URL is not configured.\nPlease configure a valid Ollama base URL inside your .env file.");
+// 1. Resolve and Validate Provider Configuration
+const llmProvider = (process.env.LLM_PROVIDER || "ollama").toLowerCase();
+if (llmProvider !== "ollama" && llmProvider !== "openrouter" && llmProvider !== "openai") {
+  errors.push(`Configuration Error\nInvalid LLM_PROVIDER="${llmProvider}". Must be "ollama", "openrouter", or "openai".`);
 }
 
-const primaryModel = process.env.OLLAMA_PRIMARY_MODEL;
-if (!primaryModel) {
-  errors.push("Configuration Error\nOLLAMA_PRIMARY_MODEL is not configured.\nPlease configure a valid Ollama model inside your .env file.");
+let primaryModel = "";
+let embeddingModel = "";
+let ollamaBaseUrl = "";
+let ollamaKeepAlive = -1;
+let fallbackModels = [];
+
+if (llmProvider === "ollama") {
+  ollamaBaseUrl = process.env.OLLAMA_BASE_URL;
+  if (!ollamaBaseUrl) {
+    errors.push("Configuration Error\nOLLAMA_BASE_URL is not configured.\nPlease configure a valid Ollama base URL inside your .env file.");
+  }
+
+  primaryModel = process.env.OLLAMA_PRIMARY_MODEL;
+  if (!primaryModel) {
+    errors.push("Configuration Error\nOLLAMA_PRIMARY_MODEL is not configured.\nPlease configure a valid Ollama model inside your .env file.");
+  }
+
+  embeddingModel = process.env.OLLAMA_EMBEDDING_MODEL;
+  if (!embeddingModel) {
+    errors.push("Configuration Error\nOLLAMA_EMBEDDING_MODEL is not configured.\nPlease configure a valid Ollama embedding model inside your .env file.");
+  }
+
+  const rawKeepAlive = process.env.OLLAMA_KEEP_ALIVE || "-1";
+  ollamaKeepAlive = !rawKeepAlive || isNaN(rawKeepAlive) ? rawKeepAlive : Number(rawKeepAlive);
+
+  const rawFallbacks = process.env.OLLAMA_FALLBACK_MODELS;
+  fallbackModels = rawFallbacks ? rawFallbacks.split(",").map(m => m.trim()).filter(m => m !== "") : [];
+} else {
+  // Validate OpenAI or OpenRouter config
+  if (llmProvider === "openrouter") {
+    if (!process.env.OPENROUTER_API_KEY) {
+      errors.push("Configuration Error\nOPENROUTER_API_KEY is not configured.\nPlease configure a valid OpenRouter API key inside your .env file.");
+    }
+  } else if (llmProvider === "openai") {
+    if (!process.env.OPENAI_API_KEY) {
+      errors.push("Configuration Error\nOPENAI_API_KEY is not configured.\nPlease configure a valid OpenAI API key inside your .env file.");
+    }
+  }
+
+  primaryModel = process.env.OPENAI_MODEL;
+  if (!primaryModel) {
+    errors.push("Configuration Error\nOPENAI_MODEL is not configured.\nPlease configure a valid model name (e.g. openrouter/free) inside your .env file.");
+  }
+
+  // Use default embedding model settings for now to prevent crashes in other services
+  embeddingModel = "nomic-embed-text";
 }
-
-const embeddingModel = process.env.OLLAMA_EMBEDDING_MODEL;
-if (!embeddingModel) {
-  errors.push("Configuration Error\nOLLAMA_EMBEDDING_MODEL is not configured.\nPlease configure a valid Ollama embedding model inside your .env file.");
-}
-
-const rawKeepAlive = process.env.OLLAMA_KEEP_ALIVE || "-1";
-const ollamaKeepAlive = !rawKeepAlive || isNaN(rawKeepAlive) ? rawKeepAlive : Number(rawKeepAlive);
-
-const rawFallbacks = process.env.OLLAMA_FALLBACK_MODELS;
-const fallbackModels = rawFallbacks ? rawFallbacks.split(",").map(m => m.trim()).filter(m => m !== "") : [];
 
 // 2. Validate LLM_TIMEOUT_MS
 const timeoutMs = validatePositiveNumeric("LLM_TIMEOUT_MS", process.env.LLM_TIMEOUT_MS, "positive integer");
@@ -143,6 +175,10 @@ const env = {
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
   JWT_SECRET: process.env.JWT_SECRET,
+  LLM_PROVIDER: llmProvider,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
   // Configurations for Ollama
   OLLAMA_BASE_URL: ollamaBaseUrl,
   OLLAMA_PRIMARY_MODEL: primaryModel,

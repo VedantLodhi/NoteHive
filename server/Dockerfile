@@ -29,8 +29,8 @@ EXPOSE 5000
 USER node
 
 # Healthcheck
-HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-  CMD curl -f http://localhost:5000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=300s \
+  CMD curl -f http://127.0.0.1:5000/health || exit 1
 
 # Start script
 CMD ["node", "server.js"]

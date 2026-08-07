@@ -4,9 +4,11 @@
  */
 
 const { getProvider } = require("./ProviderRegistry");
+const env = require("../config/env");
 
 const getActiveProvider = () => {
-  return getProvider("ollama");
+  const provider = env.LLM_PROVIDER || "ollama";
+  return getProvider(provider);
 };
 
 module.exports = {

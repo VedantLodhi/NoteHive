@@ -27,43 +27,49 @@ const errorMiddleware = require("./middlewares/errorMiddleware");
     const providerClassName = provider.constructor.name;
     const providerName = provider.getProviderName();
 
-    const primaryModel = env.OLLAMA_PRIMARY_MODEL;
-    const embedModel = env.OLLAMA_EMBEDDING_MODEL;
+    const isOllama = env.LLM_PROVIDER === "ollama";
 
-    // Retry loop for verifying Ollama models on startup
-    let installedModels = [];
-    const maxRetries = 60; // 5 minutes max wait time
-    for (let i = 1; i <= maxRetries; i++) {
-      try {
-        console.log(`[STARTUP] [Try ${i}/${maxRetries}] Checking connection to Ollama at ${env.OLLAMA_BASE_URL}...`);
-        const response = await fetch(`${env.OLLAMA_BASE_URL}/api/tags`);
-        if (response.ok) {
-          const data = await response.json();
-          installedModels = (data.models || []).map(m => m.name);
-          
-          const modelExists = installedModels.some(m => m === primaryModel || m.split(":")[0] === primaryModel || primaryModel.split(":")[0] === m);
-          const embedModelExists = installedModels.some(m => m === embedModel || m.split(":")[0] === embedModel || embedModel.split(":")[0] === m);
-          
-          if (modelExists && embedModelExists) {
-            console.log(`[STARTUP] Ollama models verified: "${primaryModel}" and "${embedModel}".`);
-            break;
+    if (isOllama) {
+      const primaryModel = env.OLLAMA_PRIMARY_MODEL;
+      const embedModel = env.OLLAMA_EMBEDDING_MODEL;
+
+      // Retry loop for verifying Ollama models on startup
+      let installedModels = [];
+      const maxRetries = 60; // 5 minutes max wait time
+      for (let i = 1; i <= maxRetries; i++) {
+        try {
+          console.log(`[STARTUP] [Try ${i}/${maxRetries}] Checking connection to Ollama at ${env.OLLAMA_BASE_URL}...`);
+          const response = await fetch(`${env.OLLAMA_BASE_URL}/api/tags`);
+          if (response.ok) {
+            const data = await response.json();
+            installedModels = (data.models || []).map(m => m.name);
+            
+            const modelExists = installedModels.some(m => m === primaryModel || m.split(":")[0] === primaryModel || primaryModel.split(":")[0] === m);
+            const embedModelExists = installedModels.some(m => m === embedModel || m.split(":")[0] === embedModel || embedModel.split(":")[0] === m);
+            
+            if (modelExists && embedModelExists) {
+              console.log(`[STARTUP] Ollama models verified: "${primaryModel}" and "${embedModel}".`);
+              break;
+            } else {
+              console.warn(`[STARTUP] Models not ready yet. Configured: generation="${primaryModel}", embedding="${embedModel}". Installed: [${installedModels.join(", ") || "None"}].`);
+            }
           } else {
-            console.warn(`[STARTUP] Models not ready yet. Configured: generation="${primaryModel}", embedding="${embedModel}". Installed: [${installedModels.join(", ") || "None"}].`);
+            console.warn(`[STARTUP] Ollama tags endpoint returned status: ${response.status}`);
           }
-        } else {
-          console.warn(`[STARTUP] Ollama tags endpoint returned status: ${response.status}`);
+        } catch (err) {
+          console.warn(`[STARTUP] Could not reach Ollama: ${err.message}`);
         }
-      } catch (err) {
-        console.warn(`[STARTUP] Could not reach Ollama: ${err.message}`);
+        
+        if (i === maxRetries) {
+          console.error(`\n[STARTUP] FATAL: Failed to verify Ollama models after ${maxRetries} attempts. Configured models generation="${primaryModel}", embedding="${embedModel}" must be pulled.\n`);
+          process.exit(1);
+        }
+        
+        // Wait 5 seconds before retrying
+        await new Promise(resolve => setTimeout(resolve, 5000));
       }
-      
-      if (i === maxRetries) {
-        console.error(`\n[STARTUP] FATAL: Failed to verify Ollama models after ${maxRetries} attempts. Configured models generation="${primaryModel}", embedding="${embedModel}" must be pulled.\n`);
-        process.exit(1);
-      }
-      
-      // Wait 5 seconds before retrying
-      await new Promise(resolve => setTimeout(resolve, 5000));
+    } else {
+      console.log(`[STARTUP] Skipping Ollama model verification loop (active provider: ${providerName}).`);
     }
 
     const EmbeddingProviderFactory = require("./providers/EmbeddingProviderFactory");
@@ -72,22 +78,27 @@ const errorMiddleware = require("./middlewares/errorMiddleware");
       throw new Error("Active embedding provider could not be resolved.");
     }
     
-    // Warm the primary generation model asynchronously at boot
-    console.log(`[STARTUP] Pre-warming primary model "${primaryModel}" via Ollama API...`);
-    fetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: primaryModel,
-        messages: [],
-        keep_alive: env.OLLAMA_KEEP_ALIVE
-      })
-    }).then(res => {
-      if (res.ok) console.log(`[STARTUP] Primary model "${primaryModel}" pre-warmed successfully.`);
-      else console.warn(`[STARTUP] Pre-warming returned status: ${res.status}`);
-    }).catch(err => {
-      console.warn(`[STARTUP] Pre-warming failed: ${err.message}`);
-    });
+    if (isOllama) {
+      const primaryModel = env.OLLAMA_PRIMARY_MODEL;
+      // Warm the primary generation model asynchronously at boot
+      console.log(`[STARTUP] Pre-warming primary model "${primaryModel}" via Ollama API...`);
+      fetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: primaryModel,
+          messages: [],
+          keep_alive: env.OLLAMA_KEEP_ALIVE
+        })
+      }).then(res => {
+        if (res.ok) console.log(`[STARTUP] Primary model "${primaryModel}" pre-warmed successfully.`);
+        else console.warn(`[STARTUP] Pre-warming returned status: ${res.status}`);
+      }).catch(err => {
+        console.warn(`[STARTUP] Pre-warming failed: ${err.message}`);
+      });
+    } else {
+      console.log(`[STARTUP] Skipping Ollama warmup (active provider: ${providerName}).`);
+    }
 
     const mongoose = require("mongoose");
     if (mongoose.connection.readyState === 0) {
